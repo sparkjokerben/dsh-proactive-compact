@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "主动上下文压缩",
+    "description": "给大模型提供一个 proactive_compact 工具：第一次调用仅报告当前上下文占用；再次调用时执行压缩。当压缩后端支持摘要指导（如compaction-basic）时，工具额外接受可选的 focus 指令并追加到摘要提示词；其他后端不暴露该参数。占用数据来自宿主 token meter。"
+  }
+}

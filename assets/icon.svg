@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-labelledby="pc-icon-title">
+  <title id="pc-icon-title">Proactive compaction</title>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 8 18 14 24 8" stroke="#4a6b8a" stroke-width="2.6"/>
+    <path d="M12 28 18 22 24 28" stroke="#4a6b8a" stroke-width="2.6"/>
+    <path d="M9 18H27" stroke="#c47a4a" stroke-width="3"/>
+  </g>
+</svg>
