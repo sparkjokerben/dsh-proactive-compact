@@ -1,6 +1,7 @@
 # @gooftoken/dsh-proactive-compact
 
-DeepSeek Harness（`dsh`）插件：给模型一个 `proactive_compact` 工具，让它在**当前回合的任一 assistant 步骤**先查看上下文占用，再调用一次完成强制压缩，并在同一回合内继续任务。
+DeepSeek Harness插件：给模型一个 `proactive_compact` 工具，让它在运行中**主动**触发上下文压缩并继续任务。
+
 ## 声明
 - 本文档由AI生成，但所有模型可见的文案、提示词，全部由AI老资历手工编写。
 - 在理想情况下，此插件会小幅降低缓存命中率，但同时会大幅降低token总消耗量，且模型能力可以获得较大提升
