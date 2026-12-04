@@ -22,6 +22,8 @@ window.__ModuleLoader__.load({
         'panel.empty': '当前会话还没有调用记录',
         'panel.loading': '等待会话统计…',
         'panel.unavailable': '无法读取会话统计',
+        'panel.refresh': '刷新',
+        'panel.error': '读取失败',
         'panel.pending': '进行中',
         'settings.title': '系统提示词插入',
         'settings.instruction': '插入内容',
@@ -49,6 +51,8 @@ window.__ModuleLoader__.load({
         'panel.empty': 'No proactive_compact calls in this session yet',
         'panel.loading': 'Waiting for session stats…',
         'panel.unavailable': 'Session stats are unavailable',
+        'panel.refresh': 'Refresh',
+        'panel.error': 'Read failed',
         'panel.pending': 'pending',
         'settings.title': 'System-prompt placement',
         'settings.instruction': 'Instruction',
@@ -89,6 +93,32 @@ window.__ModuleLoader__.load({
         void sessions.refreshProjections(sessionId).catch(() => {})
       }, [sessions, sessionId])
       return value
+    }
+
+    /** Read the projection directly through the session remote, independent of cached list loads. */
+    function useRemoteProjection(sessionId, remote) {
+      const [state, setState] = useState({ value: undefined, error: '' })
+      const load = useCallback(async () => {
+        if (!sessionId || !remote || !remote.session) {
+          setState({ value: undefined, error: 'no-remote' })
+          return
+        }
+        try {
+          const result = await remote.session.projections({ sessionId })
+          if (!result || !result.ok) {
+            setState({ value: undefined, error: (result && result.error && result.error.code) || 'error' })
+            return
+          }
+          const value = result.value && result.value.kind === 'sequenced' && result.value.values
+            ? result.value.values[PROJECTION]
+            : undefined
+          setState({ value, error: value ? '' : 'no-projection' })
+        } catch (error) {
+          setState({ value: undefined, error: (error && error.message) || String(error) })
+        }
+      }, [sessionId, remote])
+      useEffect(() => { void load() }, [load])
+      return { value: state.value, error: state.error, reload: load }
     }
 
     /** Read and write the plugin's volatile settings form. */
@@ -201,21 +231,30 @@ window.__ModuleLoader__.load({
       const useProjection = props.useProjection
       const projected = useProjection ? useProjection(PROJECTION) : undefined
       const fallback = useProjectionValue(sessionId, props.sessions)
-      const view = useProjection ? projected : fallback
+      const remoteState = useRemoteProjection(sessionId, props.remote)
+      const view = remoteState.value || (useProjection ? projected : fallback)
       const totals = view ? view.totals : undefined
 
       return h('section', {
         style: { height: '100%', minHeight: 0, overflow: 'auto', boxSizing: 'border-box', padding: '12px 14px', display: 'grid', alignContent: 'start', gap: 12, fontSize: 13 },
         'aria-label': t('panel.title'),
       },
-        h('div', { style: { fontWeight: 600 } }, t('panel.title')),
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+          h('span', { style: { fontWeight: 600 } }, t('panel.title')),
+          h('button', {
+            type: 'button', onClick: () => { void remoteState.reload() },
+            style: { font: 'inherit', fontSize: 11, padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(127,127,127,.35)', background: 'transparent', color: 'inherit', cursor: 'pointer' },
+          }, t('panel.refresh'))),
         totals
           ? h('div', { style: { display: 'flex', gap: 16, fontSize: 12 } },
               h('span', null, `${t('panel.calls')} ${totals.calls}`),
               h('span', null, `${t('panel.previews')} ${totals.previews}`),
               h('span', null, `${t('panel.executions')} ${totals.executions}`),
               h('span', null, `${t('panel.errors')} ${totals.errors}`))
-          : h('div', { style: { fontSize: 12, opacity: .6 } }, view === undefined ? t('panel.loading') : t('panel.unavailable')),
+          : h('div', { style: { fontSize: 12, opacity: .6 } },
+              view === undefined
+                ? (remoteState.error ? `${t('panel.error')}: ${remoteState.error}` : t('panel.loading'))
+                : t('panel.unavailable')),
         view ? h(StatsTable, { view, t }) : null,
         h(SettingsEditor, { form: props.form, t }))
     }
@@ -237,11 +276,12 @@ window.__ModuleLoader__.load({
         inject: (sessionId) => ({
           sessionId,
           sessions: ctx.sessions,
+          remote: ctx.remote,
           form: ctx.configForms ? ctx.configForms.get('proactive-compact') : undefined,
         }),
       }, DebugPanel))
     }
 
-    return { inject: ['slots', 'locale', 'sessions', 'sidebarRight', 'sidebarRightTabs', 'configForms'], apply }
+    return { inject: ['slots', 'locale', 'sessions', 'remote', 'sidebarRight', 'sidebarRightTabs', 'configForms'], apply }
   },
 })

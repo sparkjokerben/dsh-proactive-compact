@@ -69,10 +69,10 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
       let handle: { dispose(): Promise<void> } | undefined
       // The projection package resolves its own zod copy, so the generic contract
       // does not accept this structurally identical definition without a cast.
-      const register = projectionCtx.sessionProjections.register as unknown as (
-        definition: typeof proactiveCompactProjection,
-      ) => Promise<{ dispose(): Promise<void> }>
-      void register(proactiveCompactProjection).then((registered) => {
+      const projections = projectionCtx.sessionProjections as unknown as {
+        register(definition: typeof proactiveCompactProjection): Promise<{ dispose(): Promise<void> }>
+      }
+      void projections.register(proactiveCompactProjection).then((registered) => {
         handle = registered
         if (disposed) void registered.dispose()
       }).catch((error: unknown) => {
