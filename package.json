@@ -1,6 +1,6 @@
 {
   "name": "@gooftoken/dsh-proactive-compact",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DeepSeek Harness plugin: a model-callable proactive_compact tool that condenses older history mid-turn and continues the task.",
   "license": "MIT",
   "repository": {

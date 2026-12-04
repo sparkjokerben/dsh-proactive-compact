@@ -74,15 +74,21 @@ window.__ModuleLoader__.load({
       borderRadius: 6, padding: '4px 6px',
     }
 
-    /** Read the projection face for the bound session, resubscribing when it appears. */
+    /** Read the session's projection from the shared list mirror, requesting a load on mount. */
     function useProjectionValue(sessionId, sessions) {
-      const binding = sessionId && sessions && typeof sessions.binding === 'function' ? sessions.binding(sessionId) : undefined
-      const face = binding && binding.session && binding.session.projections
-        ? binding.session.projections.faceOf(PROJECTION)
-        : undefined
-      const subscribe = useCallback((listener) => face ? face.subscribe(listener) : () => {}, [face])
-      const getSnapshot = useCallback(() => face ? face.getSnapshot() : undefined, [face])
-      return useSyncExternalStore(subscribe, getSnapshot)
+      const subscribe = useCallback((listener) => sessions ? sessions.list.subscribe(listener) : () => {}, [sessions])
+      const getSnapshot = useCallback(() => {
+        if (!sessions || !sessionId) return undefined
+        const state = sessions.list.getSnapshot()
+        const entry = state && state.projectionsBySession && state.projectionsBySession[sessionId]
+        return entry && entry.values ? entry.values[PROJECTION] : undefined
+      }, [sessions, sessionId])
+      const value = useSyncExternalStore(subscribe, getSnapshot)
+      useEffect(() => {
+        if (!sessions || !sessionId || typeof sessions.refreshProjections !== 'function') return
+        void sessions.refreshProjections(sessionId).catch(() => {})
+      }, [sessions, sessionId])
+      return value
     }
 
     /** Read and write the plugin's volatile settings form. */
