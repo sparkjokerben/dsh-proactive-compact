@@ -12,12 +12,10 @@ import { readContextUsage } from './usage.js'
 export const TOOL_NAME = 'proactive_compact'
 export const HANDOFF_MAX_CHARS = 2000
 
-const DESCRIPTION = 'When you believe that a small phase of the task has just been completed, '
-  + 'or that the previous context is full of noise, '
-  + 'and the context whose details need to be preserved '
-  + '(such as the complete plan, key decisions, etc.) has already been persisted to disk, '
-  + 'you can call this tool to condense the previous conversation history into a summary, '
-  + 'thereby reducing context pollution and context usage.'
+const DESCRIPTION = 'When you are about to enter a new sub-phase or the previous context has become full of noise, '
+  + 'you can first persist the parts whose details need to be preserved (such as the complete plan, key decisions, etc.) to disk, '
+  + 'and then call this tool to condense the previous conversation history into a summary, '
+  + 'so as to reduce context contamination and context usage.'
 
 const FOCUS_DESCRIPTION = 'The key points to focus on when generating this summary '
   + '(at most 1000 characters, optional).'
