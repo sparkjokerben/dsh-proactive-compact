@@ -6,28 +6,17 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Config } from './config.js'
-import { DEFAULT_CONFIG } from './config.js'
+import { DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS, readLive } from './config.js'
 import { createFocusBridge, supportsFocus } from './focus.js'
 import { StepPreviewGate } from './gate.js'
+import { proactiveCompactProjection } from './projection.js'
+import { PromptSections } from './prompt-sections.js'
 import { compactionAvailable, createTool } from './tool.js'
 
 export { Config } from './config.js'
 
 export const name = 'proactive-compact'
 export const inject = ['tools']
-
-/** Minimal shape of the host system-prompt registry used by this plugin. */
-interface SystemPromptSection {
-  name: string
-  order: number
-  text: string
-  interpolate?: boolean
-}
-
-/** The slice of `ctx.systemPrompt` this plugin relies on. */
-interface SystemPromptLike {
-  section(section: SystemPromptSection): () => void
-}
 
 /**
  * Warn about one variant-registration failure without failing agent creation.
@@ -41,16 +30,15 @@ function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
 }
 
 /**
- * Register the base tool for every agent, the guidance bridge, and one scoped
- * tool variant per agent whose compaction backend can accept guidance.
+ * Register the base tool for every agent, the guidance bridge, one scoped
+ * tool variant per agent whose compaction backend can accept guidance, the
+ * live system-prompt sections, and the debug projection.
  * @param ctx - plugin context carrying the tool registry.
  * @param config - plugin configuration; defaults apply when omitted.
  */
 export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): void {
   const enabled = config?.enabled ?? DEFAULT_CONFIG.enabled
   const instruction = config?.summaryInstruction ?? DEFAULT_CONFIG.summaryInstruction
-  const promptInstruction = config?.promptInstruction ?? DEFAULT_CONFIG.promptInstruction
-  const promptOrders = config?.promptOrders ?? DEFAULT_CONFIG.promptOrders
   if (!enabled) return
 
   const when = compactionAvailable(ctx)
@@ -60,20 +48,42 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
 
   ctx.effect(() => ctx.tools.register(createTool(ctx, { gate }), { when }), 'proactive-compact tool')
 
-  if (promptInstruction.trim() !== '') {
-    const systemPrompt = ctx.get('systemPrompt') as SystemPromptLike | undefined
-    if (systemPrompt !== undefined) {
-      for (const order of new Set(promptOrders)) {
-        if (!Number.isFinite(order)) continue
-        ctx.effect(() => systemPrompt.section({
-          name: `proactive-compact:guidance:${order}`,
-          order,
-          text: promptInstruction,
-          interpolate: false,
-        }), `proactive-compact prompt section ${order}`)
-      }
+  const sections = new PromptSections(ctx, {
+    instruction: () => readLive(config?.promptInstruction, DEFAULT_PROMPT_INSTRUCTION),
+    orders: () => readLive(config?.promptOrders, DEFAULT_PROMPT_ORDERS),
+  })
+  sections.sync()
+  ctx.effect(() => () => sections.dispose(), 'proactive-compact prompt sections')
+  ctx.on('session/event', (_session, event) => {
+    if (event.type !== 'step/start' && event.type !== 'turn/start') return
+    try {
+      sections.sync()
+    } catch (error) {
+      ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
     }
-  }
+  })
+
+  ctx.inject(['sessionProjections'], (projectionCtx) => {
+    projectionCtx.effect(() => {
+      let disposed = false
+      let handle: { dispose(): Promise<void> } | undefined
+      // The projection package resolves its own zod copy, so the generic contract
+      // does not accept this structurally identical definition without a cast.
+      const register = projectionCtx.sessionProjections.register as unknown as (
+        definition: typeof proactiveCompactProjection,
+      ) => Promise<{ dispose(): Promise<void> }>
+      void register(proactiveCompactProjection).then((registered) => {
+        handle = registered
+        if (disposed) void registered.dispose()
+      }).catch((error: unknown) => {
+        ctx.logger.warn(`proactive-compact: could not register the debug projection: ${error instanceof Error ? error.message : String(error)}`)
+      })
+      return () => {
+        disposed = true
+        if (handle !== undefined) void handle.dispose()
+      }
+    }, 'proactive-compact projection')
+  })
 
   // Scoped variants shadow the base tool only for the agents that can use them.
   // They live on each agent's context, so unloading this plugin must dispose them too.

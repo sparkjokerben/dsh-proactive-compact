@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { Config, DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS } from './config.js'
+import { Config, DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS, readLive } from './config.js'
 
 describe('plugin config', () => {
   it('enables the tool and aggressive prompt guidance by default', () => {
@@ -14,20 +14,23 @@ describe('plugin config', () => {
 
   it('fills defaults into an empty configuration object', () => {
     const empty = {} as Parameters<typeof Config>[0]
-    expect(Config(empty)).toEqual(DEFAULT_CONFIG)
+    const config = Config(empty)
+    expect(config.enabled).toBe(true)
+    expect(config.summaryInstruction).toBe('')
+    expect(readLive(config.promptInstruction, '')).toBe(DEFAULT_PROMPT_INSTRUCTION)
+    expect(readLive(config.promptOrders, [])).toEqual(DEFAULT_PROMPT_ORDERS)
   })
 
   it('keeps explicit overrides', () => {
-    expect(Config({
-      enabled: false,
-      summaryInstruction: 'keep exact field names',
-      promptInstruction: 'compact often',
-      promptOrders: [500],
-    })).toEqual({
+    const config = Config({
       enabled: false,
       summaryInstruction: 'keep exact field names',
       promptInstruction: 'compact often',
       promptOrders: [500],
     })
+    expect(config.enabled).toBe(false)
+    expect(config.summaryInstruction).toBe('keep exact field names')
+    expect(readLive(config.promptInstruction, '')).toBe('compact often')
+    expect(readLive(config.promptOrders, [])).toEqual([500])
   })
 })

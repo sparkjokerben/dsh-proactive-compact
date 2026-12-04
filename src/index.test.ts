@@ -55,7 +55,10 @@ function makeHarness(host?: unknown, systemPrompt?: unknown) {
   })
   const logger = { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }
   const get = (name: string) => (name === 'compaction' ? host : name === 'systemPrompt' ? systemPrompt : undefined)
-  const ctx = { effect, get, on, logger, tools: { register } } as unknown as Context
+  const projectionsRegister = vi.fn(() => Promise.resolve({ dispose: vi.fn(async () => {}) }))
+  const child = () => ({ effect, get, logger, sessionProjections: { register: projectionsRegister } } as unknown as Context)
+  const inject = vi.fn((_deps: string[], callback: (ctx: Context) => unknown) => callback(child()))
+  const ctx = { effect, get, inject, on, logger, tools: { register } } as unknown as Context
 
   const fire = (name: string, payload: unknown): void => {
     for (const handler of listeners.get(name) ?? []) handler(payload)
@@ -80,8 +83,8 @@ describe('apply', () => {
 
     apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    // Base tool, variant cleanup, and the focus bridge listener.
-    expect(harness.effect).toHaveBeenCalledTimes(3)
+    // Tool, prompt sections, projection, and variant cleanup.
+    expect(harness.effect).toHaveBeenCalledTimes(5)
     expect(harness.register).toHaveBeenCalledTimes(1)
     expect(harness.registered[0]?.definition.name).toBe('proactive_compact')
     expect(harness.registered[0]?.options?.when).toBeTypeOf('function')
@@ -159,8 +162,8 @@ describe('apply', () => {
     expect(section.mock.calls[0]?.[0]).toMatchObject({
       name: 'proactive-compact:guidance:500',
       interpolate: false,
-      text: expect.stringContaining('proactive_compact'),
     })
+    expect((section.mock.calls[0]?.[0] as unknown as { text: () => string }).text()).toContain('proactive_compact')
   })
 
   it('deduplicates orders and skips non-finite values', () => {
@@ -172,12 +175,13 @@ describe('apply', () => {
     expect(section).toHaveBeenCalledTimes(2)
   })
 
-  it('skips the prompt section when the instruction is blank', () => {
-    const section = vi.fn()
+  it('renders blank text when the instruction is blank', () => {
+    const section = vi.fn((_entry: { text: () => string }) => vi.fn())
     const harness = makeHarness(undefined, { section })
 
     apply(harness.ctx, { promptInstruction: '  ' })
 
-    expect(section).not.toHaveBeenCalled()
+    expect(section).toHaveBeenCalledTimes(4)
+    expect(section.mock.calls[0]?.[0].text()).toBe('')
   })
 })

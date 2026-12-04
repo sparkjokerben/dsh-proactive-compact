@@ -159,6 +159,88 @@ function readMessage(value: unknown): string {
 export function createTool(ctx: Context, options: ToolOptions = {}): ToolDefinition {
   const focusEnabled = options.focus === true
   const gate = options.gate ?? new StepPreviewGate(ctx)
+
+  const run = async (args: unknown, exec: ToolRunContext): Promise<ToolOutcome> => {
+    const parsed = readArgs(args)
+    const handoff = readHandoff(parsed.handoff)
+    const focus = focusEnabled ? readFocus(parsed.focus) : undefined
+    const agent = exec.agent
+    if (agent === undefined) throw new Error(`${TOOL_NAME} requires a calling agent`)
+
+    const draft = gate.confirm(agent.session)
+    if (draft === undefined) {
+      gate.preview(agent.session, {
+        ...handoff === undefined ? {} : { handoff },
+        ...focus === undefined ? {} : { focus },
+      })
+      const usage = readContextUsage(ctx, agent)
+      return withMessage({
+        status: 'preview',
+        ...usage === undefined
+          ? {}
+          : {
+              usedTokens: usage.usedTokens,
+              ...usage.contextWindow === undefined
+                ? {}
+                : {
+                    contextWindow: usage.contextWindow,
+                    percent: Math.round((usage.usedTokens / usage.contextWindow) * 100),
+                  },
+            },
+      })
+    }
+
+    const resolvedHandoff = handoff ?? draft.handoff
+    const resolvedFocus = focus ?? draft.focus
+    const overridden = [
+      ...(handoff !== undefined && draft.handoff !== undefined && handoff !== draft.handoff ? ['handoff'] : []),
+      ...(focus !== undefined && draft.focus !== undefined && focus !== draft.focus ? ['focus'] : []),
+    ]
+    const warning = overridden.length === 0
+      ? undefined
+      : `This call overrides the preview for ${overridden.join(' and ')}.`
+
+    const engine = resolveCompaction(ctx, agent)
+    if (engine === undefined) throw new Error(`${TOOL_NAME} requires a mounted compaction backend`)
+    const bridge = focusEnabled ? options.bridge : undefined
+    const sessionId = bridge === undefined ? undefined : String(agent.session.id)
+    const instruction = options.instruction ?? ''
+    if (bridge !== undefined && sessionId !== undefined && (resolvedFocus !== undefined || instruction.length > 0)) {
+      bridge.remember(sessionId, { instruction, ...resolvedFocus === undefined ? {} : { focus: resolvedFocus } })
+    }
+    try {
+      // The agent is mid-turn, so the idle-only compactNow path is unavailable.
+      // The overflow trigger is the seam's only forced reduction below threshold.
+      const result = await engine.compactIfNeeded(agent, 'context-overflow', exec.signal)
+      if (result === null) {
+        return withMessage({
+          status: 'unchanged',
+          reason: 'no-range',
+          ...warning === undefined ? {} : { warning },
+        })
+      }
+      return withMessage({
+        status: 'compacted',
+        shadowedItems: result.shadowedSeqs.length,
+        shadowedTokens: result.shadowedTokenCount,
+        ...resolvedHandoff === undefined ? {} : { handoff: resolvedHandoff },
+        ...warning === undefined ? {} : { warning },
+      })
+    } catch (error) {
+      if (exec.signal.aborted) throw error
+      if (classifyCompactionError(error) === 'busy') {
+        return withMessage({
+          status: 'unchanged',
+          reason: 'busy',
+          ...warning === undefined ? {} : { warning },
+        })
+      }
+      throw error
+    } finally {
+      if (bridge !== undefined && sessionId !== undefined) bridge.forget(sessionId)
+    }
+  }
+
   return {
     name: TOOL_NAME,
     description: DESCRIPTION,
@@ -192,86 +274,7 @@ export function createTool(ctx: Context, options: ToolOptions = {}): ToolDefinit
       },
       render: (_args, value) => [{ type: 'text', text: readMessage(value) }],
     },
-    async execute(args: unknown, exec: ToolRunContext): Promise<ToolOutcome> {
-      const parsed = readArgs(args)
-      const handoff = readHandoff(parsed.handoff)
-      const focus = focusEnabled ? readFocus(parsed.focus) : undefined
-      const agent = exec.agent
-      if (agent === undefined) throw new Error(`${TOOL_NAME} requires a calling agent`)
-
-      const draft = gate.confirm(agent.session)
-      if (draft === undefined) {
-        gate.preview(agent.session, {
-          ...handoff === undefined ? {} : { handoff },
-          ...focus === undefined ? {} : { focus },
-        })
-        const usage = readContextUsage(ctx, agent)
-        return withMessage({
-          status: 'preview',
-          ...usage === undefined
-            ? {}
-            : {
-                usedTokens: usage.usedTokens,
-                ...usage.contextWindow === undefined
-                  ? {}
-                  : {
-                      contextWindow: usage.contextWindow,
-                      percent: Math.round((usage.usedTokens / usage.contextWindow) * 100),
-                    },
-              },
-        })
-      }
-
-      const resolvedHandoff = handoff ?? draft.handoff
-      const resolvedFocus = focus ?? draft.focus
-      const overridden = [
-        ...(handoff !== undefined && draft.handoff !== undefined && handoff !== draft.handoff ? ['handoff'] : []),
-        ...(focus !== undefined && draft.focus !== undefined && focus !== draft.focus ? ['focus'] : []),
-      ]
-      const warning = overridden.length === 0
-        ? undefined
-        : `This call overrides the preview for ${overridden.join(' and ')}.`
-
-      const engine = resolveCompaction(ctx, agent)
-      if (engine === undefined) throw new Error(`${TOOL_NAME} requires a mounted compaction backend`)
-      const bridge = focusEnabled ? options.bridge : undefined
-      const sessionId = bridge === undefined ? undefined : String(agent.session.id)
-      const instruction = options.instruction ?? ''
-      if (bridge !== undefined && sessionId !== undefined && (resolvedFocus !== undefined || instruction.length > 0)) {
-        bridge.remember(sessionId, { instruction, ...resolvedFocus === undefined ? {} : { focus: resolvedFocus } })
-      }
-      try {
-        // The agent is mid-turn, so the idle-only compactNow path is unavailable.
-        // The overflow trigger is the seam's only forced reduction below threshold.
-        const result = await engine.compactIfNeeded(agent, 'context-overflow', exec.signal)
-        if (result === null) {
-          return withMessage({
-            status: 'unchanged',
-            reason: 'no-range',
-            ...warning === undefined ? {} : { warning },
-          })
-        }
-        return withMessage({
-          status: 'compacted',
-          shadowedItems: result.shadowedSeqs.length,
-          shadowedTokens: result.shadowedTokenCount,
-          ...resolvedHandoff === undefined ? {} : { handoff: resolvedHandoff },
-          ...warning === undefined ? {} : { warning },
-        })
-      } catch (error) {
-        if (exec.signal.aborted) throw error
-        if (classifyCompactionError(error) === 'busy') {
-          return withMessage({
-            status: 'unchanged',
-            reason: 'busy',
-            ...warning === undefined ? {} : { warning },
-          })
-        }
-        throw error
-      } finally {
-        if (bridge !== undefined && sessionId !== undefined) bridge.forget(sessionId)
-      }
-    },
+    execute: run,
   }
 }
 
