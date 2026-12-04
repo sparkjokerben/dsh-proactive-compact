@@ -1,25 +1,33 @@
 import { describe, expect, it } from 'vitest'
 
-import { Config, DEFAULT_CONFIG } from './config.js'
+import { Config, DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS } from './config.js'
 
 describe('plugin config', () => {
-  it('enables the tool with no summary instruction by default', () => {
-    expect(DEFAULT_CONFIG).toEqual({ enabled: true, summaryInstruction: '' })
-  })
-
-  it('fills both fields into an empty configuration object', () => {
-    const empty = {} as Parameters<typeof Config>[0]
-    expect(Config(empty)).toEqual({ enabled: true, summaryInstruction: '' })
-  })
-
-  it('keeps an explicit disabled flag', () => {
-    expect(Config({ enabled: false })).toEqual({ enabled: false, summaryInstruction: '' })
-  })
-
-  it('keeps an explicit summary instruction', () => {
-    expect(Config({ summaryInstruction: 'keep exact field names' })).toEqual({
+  it('enables the tool and aggressive prompt guidance by default', () => {
+    expect(DEFAULT_CONFIG).toEqual({
       enabled: true,
+      summaryInstruction: '',
+      promptInstruction: DEFAULT_PROMPT_INSTRUCTION,
+      promptOrders: DEFAULT_PROMPT_ORDERS,
+    })
+  })
+
+  it('fills defaults into an empty configuration object', () => {
+    const empty = {} as Parameters<typeof Config>[0]
+    expect(Config(empty)).toEqual(DEFAULT_CONFIG)
+  })
+
+  it('keeps explicit overrides', () => {
+    expect(Config({
+      enabled: false,
       summaryInstruction: 'keep exact field names',
+      promptInstruction: 'compact often',
+      promptOrders: [500],
+    })).toEqual({
+      enabled: false,
+      summaryInstruction: 'keep exact field names',
+      promptInstruction: 'compact often',
+      promptOrders: [500],
     })
   })
 })

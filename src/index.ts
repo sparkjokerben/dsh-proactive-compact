@@ -16,6 +16,19 @@ export { Config } from './config.js'
 export const name = 'proactive-compact'
 export const inject = ['tools']
 
+/** Minimal shape of the host system-prompt registry used by this plugin. */
+interface SystemPromptSection {
+  name: string
+  order: number
+  text: string
+  interpolate?: boolean
+}
+
+/** The slice of `ctx.systemPrompt` this plugin relies on. */
+interface SystemPromptLike {
+  section(section: SystemPromptSection): () => void
+}
+
 /**
  * Warn about one variant-registration failure without failing agent creation.
  * @param ctx - plugin context carrying the logger.
@@ -33,9 +46,11 @@ function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
  * @param ctx - plugin context carrying the tool registry.
  * @param config - plugin configuration; defaults apply when omitted.
  */
-export function apply(ctx: Context, config: Config = DEFAULT_CONFIG): void {
+export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): void {
   const enabled = config?.enabled ?? DEFAULT_CONFIG.enabled
   const instruction = config?.summaryInstruction ?? DEFAULT_CONFIG.summaryInstruction
+  const promptInstruction = config?.promptInstruction ?? DEFAULT_CONFIG.promptInstruction
+  const promptOrders = config?.promptOrders ?? DEFAULT_CONFIG.promptOrders
   if (!enabled) return
 
   const when = compactionAvailable(ctx)
@@ -44,6 +59,21 @@ export function apply(ctx: Context, config: Config = DEFAULT_CONFIG): void {
   const variants = new Map<Agent, () => void>()
 
   ctx.effect(() => ctx.tools.register(createTool(ctx, { gate }), { when }), 'proactive-compact tool')
+
+  if (promptInstruction.trim() !== '') {
+    const systemPrompt = ctx.get('systemPrompt') as SystemPromptLike | undefined
+    if (systemPrompt !== undefined) {
+      for (const order of new Set(promptOrders)) {
+        if (!Number.isFinite(order)) continue
+        ctx.effect(() => systemPrompt.section({
+          name: `proactive-compact:guidance:${order}`,
+          order,
+          text: promptInstruction,
+          interpolate: false,
+        }), `proactive-compact prompt section ${order}`)
+      }
+    }
+  }
 
   // Scoped variants shadow the base tool only for the agents that can use them.
   // They live on each agent's context, so unloading this plugin must dispose them too.

@@ -31,7 +31,7 @@ function makeAgent(): { agent: Agent; scopedRegister: ReturnType<typeof vi.fn> }
   return { agent, scopedRegister }
 }
 
-function makeHarness(host?: unknown) {
+function makeHarness(host?: unknown, systemPrompt?: unknown) {
   const disposers: Array<() => void> = []
   const registered: Registered[] = []
   const listeners = new Map<string, Array<(payload: unknown) => unknown>>()
@@ -54,7 +54,7 @@ function makeHarness(host?: unknown) {
     return disposer
   })
   const logger = { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }
-  const get = (name: string) => (name === 'compaction' ? host : undefined)
+  const get = (name: string) => (name === 'compaction' ? host : name === 'systemPrompt' ? systemPrompt : undefined)
   const ctx = { effect, get, on, logger, tools: { register } } as unknown as Context
 
   const fire = (name: string, payload: unknown): void => {
@@ -146,5 +146,38 @@ describe('apply', () => {
 
     expect(() => harness.fire('agent/created', { agent })).not.toThrow()
     expect(harness.logger.warn).toHaveBeenCalledWith(expect.stringContaining('summary-guidance variant'))
+  })
+
+  it('appends guidance at every configured system-prompt order', () => {
+    const section = vi.fn((_entry: { name: string; order: number; text: string; interpolate?: boolean }) => vi.fn())
+    const harness = makeHarness({ compactIfNeeded: vi.fn() }, { section })
+
+    apply(harness.ctx)
+
+    expect(section).toHaveBeenCalledTimes(4)
+    expect(section.mock.calls.map(([entry]) => entry.order)).toEqual([500, 3100, 5000, 10200])
+    expect(section.mock.calls[0]?.[0]).toMatchObject({
+      name: 'proactive-compact:guidance:500',
+      interpolate: false,
+      text: expect.stringContaining('proactive_compact'),
+    })
+  })
+
+  it('deduplicates orders and skips non-finite values', () => {
+    const section = vi.fn((_entry: { order: number }) => vi.fn())
+    const harness = makeHarness(undefined, { section })
+
+    apply(harness.ctx, { promptOrders: [10200, 10200, Number.NaN, 500] })
+
+    expect(section).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips the prompt section when the instruction is blank', () => {
+    const section = vi.fn()
+    const harness = makeHarness(undefined, { section })
+
+    apply(harness.ctx, { promptInstruction: '  ' })
+
+    expect(section).not.toHaveBeenCalled()
   })
 })

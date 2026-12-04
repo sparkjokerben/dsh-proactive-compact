@@ -16,6 +16,7 @@ DeepSeek Harness插件：给模型一个 `proactive_compact` 工具，让它在�
 - `handoff`（可选，≤2000 字符）：可以在**预览或执行**调用里传入。预览传入而执行省略时自动沿用；执行传入不同值时会覆盖预览，并在结果里附带 warning。以 `Resume:` 形式回显在成功结果里（首尾空白会被去掉），**不参与摘要**；适合写“下一步 / 必须保留的决策”。
 - `focus`（可选，≤1000 字符）：同样可以在**预览或执行**调用里传入；预览值会被执行调用沿用，执行传入不同值时覆盖预览并附带 warning。它是摘要提示词补充，告诉这次压缩该重点保留/强调什么。**只有后端支持时才出现在工具参数里**（当前为 `compaction-basic`；其他后端不会暴露该参数）。通过 `llm/stream` 在压缩后端那次摘要请求末尾追加一段指导，不替换固定结构。
 - 配置 `summaryInstruction`：部署级默认摘要指导，对该 agent 的每次 proactive 压缩生效（同样仅限支持的后端）。
+- 系统提示词：默认在 order `500`（plan 之后）、`3100`（MCP/工具指导之后）、`5000`（工具 SDK 之前）、`10200`（persona 后缀之后）各追加一段 `promptInstruction`；静态文本，不破坏前缀缓存。改 `promptOrders` 可只保留部分位置做对比测试。
 - 预览与执行传入的 handoff / focus 不一致时，执行值生效，结果带 `warning` 字段和 message 末尾的 `Warning:` 行。
 - 没有安全范围时不会生成摘要；另一个压缩持锁时不等待。两种情况都可能已经修剪过超大工具结果，工具结果会如实说明。
 
@@ -60,6 +61,8 @@ dsh plugin --profile web add @gooftoken/dsh-proactive-compact
 | --- | --- | --- |
 | `enabled` | `true` | 为 `false` 时不注册工具 |
 | `summaryInstruction` | `''` | 部署级摘要指导，追加到支持的后端的每次 proactive 摘要请求 |
+| `promptInstruction` | 强硬指令 | 追加到系统提示词的模型可见指导；空字符串关闭 |
+| `promptOrders` | `[500, 3100, 5000, 10200]` | 指导的插入位置；同一 order 只注册一次 |
 
 ## 限制
 
