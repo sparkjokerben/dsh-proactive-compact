@@ -48,7 +48,7 @@ window.__ModuleLoader__.load({
         'panel.previews': 'Previews',
         'panel.executions': 'Executions',
         'panel.errors': 'Errors',
-        'panel.empty': 'No proactive_compact calls in this session yet',
+        'panel.empty': 'No summary calls in this session yet',
         'panel.loading': 'Waiting for session stats…',
         'panel.unavailable': 'Session stats are unavailable',
         'panel.refresh': 'Refresh',

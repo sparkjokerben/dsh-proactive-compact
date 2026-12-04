@@ -12,7 +12,7 @@ function event(type: string, data: unknown): SessionEvent {
 }
 
 function call(callId: string, turn: number, step: number, args = '{}'): SessionEvent {
-  return event('tool/call', { turn, step, callId, name: 'proactive_compact', arguments: args })
+  return event('tool/call', { turn, step, callId, name: 'summary', arguments: args })
 }
 
 function result(callId: string, text: string, isError = false): SessionEvent {

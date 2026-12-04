@@ -1,4 +1,4 @@
-/** Per-Session debug projection for proactive_compact activity. */
+/** Per-Session debug projection for summary activity. */
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { z } from 'zod'
 import { TOOL_NAME } from './tool.js'
@@ -183,7 +183,7 @@ function apply(state: ProactiveCompactState, event: import('@deepseek-ai/dsh-ses
   }
 }
 
-/** Whole-log fold and Client view of proactive_compact usage. */
+/** Whole-log fold and Client view of summary usage. */
 export const proactiveCompactProjection: ProjectionDefinition<'proactiveCompact', ProactiveCompactState> = {
   key: 'proactiveCompact',
   stateVersion: 1,

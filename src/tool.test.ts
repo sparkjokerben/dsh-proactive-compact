@@ -94,11 +94,11 @@ async function executeAfterPreview(
   return (await tool.execute(args, exec)) as Outcome
 }
 
-describe('proactive_compact definition', () => {
+describe('summary definition', () => {
   const tool = makeTool()
 
   it('uses the model-facing name', () => {
-    expect(tool.name).toBe('proactive_compact')
+    expect(tool.name).toBe('summary')
     expect(tool.name).toBe(TOOL_NAME)
   })
 
@@ -144,7 +144,7 @@ describe('proactive_compact definition', () => {
   })
 })
 
-describe('proactive_compact execute', () => {
+describe('summary execute', () => {
   it('rejects without a calling agent before reaching the backend', async () => {
     const compactIfNeeded = vi.fn()
     const tool = makeTool({ compactIfNeeded })
@@ -285,7 +285,7 @@ describe('proactive_compact execute', () => {
   })
 })
 
-describe('proactive_compact preview', () => {
+describe('summary preview', () => {
   const sessionAgent = { id: 'agent-1', session: { id: 'session-1' } } as unknown as Agent
   const otherAgent = { id: 'agent-2', session: { id: 'session-2' } } as unknown as Agent
 
@@ -303,7 +303,7 @@ describe('proactive_compact preview', () => {
     expect(outcome.message).toContain('63,400')
     expect(outcome.message).toContain('128,000')
     expect(outcome.message).toContain('(50%)')
-    expect(outcome.message).toContain('call proactive_compact again')
+    expect(outcome.message).toContain('call summary again')
     expect(outcome.message).not.toContain('summary now in your context')
     expect(compactIfNeeded).not.toHaveBeenCalled()
     expect(meter.measure).toHaveBeenCalledWith(sessionAgent.session)
@@ -462,7 +462,7 @@ describe('proactive_compact preview', () => {
     expect(outcome.usedTokens).toBeUndefined()
     expect(outcome.contextWindow).toBeUndefined()
     expect(outcome.message).toContain('unavailable')
-    expect(outcome.message).toContain('call proactive_compact again')
+    expect(outcome.message).toContain('call summary again')
     expect(compactIfNeeded).not.toHaveBeenCalled()
   })
 
@@ -475,7 +475,7 @@ describe('proactive_compact preview', () => {
   })
 })
 
-describe('proactive_compact step gate', () => {
+describe('summary step gate', () => {
   function makeGatedTool(host: unknown): {
     tool: ReturnType<typeof createTool>
     fireStep: (session: Session) => void
@@ -549,7 +549,7 @@ describe('compactionAvailable', () => {
   })
 })
 
-describe('proactive_compact summary guidance', () => {
+describe('summary summary guidance', () => {
   function makeBridge(): {
     remember: ReturnType<typeof vi.fn<(sessionId: string, guidance: FocusGuidance) => void>>
     forget: ReturnType<typeof vi.fn<(sessionId: string) => void>>

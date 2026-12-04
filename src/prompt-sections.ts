@@ -1,4 +1,4 @@
-/** Live system-prompt sections for the proactive_compact guidance. */
+/** Live system-prompt sections for the summary guidance. */
 import type { Context } from '@deepseek-ai/cordis'
 
 /** Minimal shape of the host system-prompt registry used by this plugin. */

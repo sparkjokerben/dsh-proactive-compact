@@ -3,9 +3,9 @@ import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 
 /** Aggressive default guidance appended to the system prompt. */
-export const DEFAULT_PROMPT_INSTRUCTION = 'Use proactive_compact as part of your normal workflow, not as a last resort: '
+export const DEFAULT_PROMPT_INSTRUCTION = 'Use summary as part of your normal workflow, not as a last resort: '
   + 'when a sub-phase ends or earlier history is mostly noise, save the details that must survive into the handoff, '
-  + 'then call proactive_compact twice — the first call previews usage, the second compacts. '
+  + 'then call summary twice — the first call previews usage, the second compacts. '
   + 'Compact early rather than waiting for the context window to fill, and continue the task in the same turn.'
 
 /** Section orders used by default: plan policy, MCP/tool guidance, tools SDK, persona suffix. */
@@ -24,7 +24,7 @@ export function readLive<T>(value: Live<T> | undefined, fallback: T): T {
 }
 
 export interface Config {
-  /** Register the proactive_compact tool at all. */
+  /** Register the summary tool at all. */
   enabled: boolean
   /**
    * Extra guidance appended to every proactive compaction summary when the
@@ -38,12 +38,12 @@ export interface Config {
 }
 
 export const Config = z.object({
-  enabled: z.boolean().description('Register the proactive_compact tool.').default(true),
+  enabled: z.boolean().description('Register the summary tool.').default(true),
   summaryInstruction: z.string()
     .description('Extra guidance appended to proactive compaction summaries when the backend supports it.')
     .default(''),
   promptInstruction: z.string()
-    .description('System-prompt guidance for proactive_compact; empty disables it.')
+    .description('System-prompt guidance for summary; empty disables it.')
     .default(DEFAULT_PROMPT_INSTRUCTION)
     .volatile(),
   promptOrders: z.array(z.number())

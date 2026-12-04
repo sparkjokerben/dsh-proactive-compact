@@ -86,7 +86,7 @@ describe('apply', () => {
     // Tool, prompt sections, projection, and variant cleanup.
     expect(harness.effect).toHaveBeenCalledTimes(5)
     expect(harness.register).toHaveBeenCalledTimes(1)
-    expect(harness.registered[0]?.definition.name).toBe('proactive_compact')
+    expect(harness.registered[0]?.definition.name).toBe('summary')
     expect(harness.registered[0]?.options?.when).toBeTypeOf('function')
     // The global definition is the no-guidance variant.
     expect(harness.registered[0]?.definition.parameters).not.toHaveProperty('properties.focus')
@@ -111,7 +111,7 @@ describe('apply', () => {
 
     expect(scopedRegister).toHaveBeenCalledTimes(1)
     const [definition] = scopedRegister.mock.calls[0] as [Registered['definition']]
-    expect(definition.name).toBe('proactive_compact')
+    expect(definition.name).toBe('summary')
     expect(definition.parameters).toMatchObject({
       properties: { focus: { type: 'string', maxLength: 1000 } },
     })
@@ -163,7 +163,7 @@ describe('apply', () => {
       name: 'proactive-compact:guidance:500',
       interpolate: false,
     })
-    expect((section.mock.calls[0]?.[0] as unknown as { text: () => string }).text()).toContain('proactive_compact')
+    expect((section.mock.calls[0]?.[0] as unknown as { text: () => string }).text()).toContain('summary')
   })
 
   it('deduplicates orders and skips non-finite values', () => {

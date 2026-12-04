@@ -1,6 +1,6 @@
 # @gooftoken/dsh-proactive-compact
 
-DeepSeek Harness插件：给模型一个 `proactive_compact` 工具，让它在运行中**主动**触发上下文压缩并继续任务。
+DeepSeek Harness插件：给模型一个 `summary` 工具，让它在运行中**主动**触发上下文压缩并继续任务。
 
 ## 声明
 - 本文档由AI生成，但所有模型可见的文案、提示词，全部由AI老资历手工编写。

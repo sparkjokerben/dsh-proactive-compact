@@ -1,4 +1,4 @@
-/** Model-facing proactive_compact tool over the agent's compaction backend. */
+/** Model-facing summary tool over the agent's compaction backend. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
@@ -9,7 +9,7 @@ import type { PreviewGate } from './gate.js'
 import { StepPreviewGate } from './gate.js'
 import { readContextUsage } from './usage.js'
 
-export const TOOL_NAME = 'proactive_compact'
+export const TOOL_NAME = 'summary'
 export const HANDOFF_MAX_CHARS = 2000
 
 const DESCRIPTION = 'When you are about to enter a new sub-phase or the previous context has become full of noise, '
