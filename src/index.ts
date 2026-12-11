@@ -8,7 +8,6 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Config } from './config.js'
 import { DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS, readLive } from './config.js'
 import { createFocusBridge, supportsFocus } from './focus.js'
-import { StepPreviewGate } from './gate.js'
 import { proactiveCompactProjection } from './projection.js'
 import { PromptSections } from './prompt-sections.js'
 import { compactionAvailable, createTool } from './tool.js'
@@ -43,10 +42,9 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
 
   const when = compactionAvailable(ctx)
   const bridge = createFocusBridge(ctx)
-  const gate = new StepPreviewGate(ctx)
   const variants = new Map<Agent, () => void>()
 
-  ctx.effect(() => ctx.tools.register(createTool(ctx, { gate }), { when }), 'proactive-compact tool')
+  ctx.effect(() => ctx.tools.register(createTool(ctx), { when }), 'proactive-compact tool')
 
   const sections = new PromptSections(ctx, {
     instruction: () => readLive(config?.promptInstruction, DEFAULT_PROMPT_INSTRUCTION),
@@ -102,7 +100,7 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
     if (!supportsFocus(ctx, agent)) return undefined
     try {
       variants.set(agent, agent.ctx.tools.register(
-        createTool(ctx, { focus: true, instruction, bridge, gate }),
+        createTool(ctx, { focus: true, instruction, bridge }),
         { when },
       ))
     } catch (error) {

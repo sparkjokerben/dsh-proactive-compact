@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({
   id: '@gooftoken/dsh-proactive-compact',
   factory(require) {
     const React = require('react')
-    const { useCallback, useEffect, useMemo, useState, useSyncExternalStore } = React
+    const { useCallback, useEffect, useState, useSyncExternalStore } = React
     const h = React.createElement
 
     const NS = 'proactive-compact'
@@ -13,11 +13,11 @@ window.__ModuleLoader__.load({
     const COPY = {
       zh: {
         'tab.title': 'Proactive compact',
-        'tab.description': '查看当前会话的 preview / 压缩调用，并调整系统提示词位置',
+        'tab.description': '查看当前会话的压缩调用，并调整系统提示词位置',
         'panel.title': 'Proactive compact 调试',
         'panel.calls': '调用',
-        'panel.previews': '预览',
-        'panel.executions': '执行',
+        'panel.compacted': '压缩',
+        'panel.unchanged': '未变化',
         'panel.errors': '错误',
         'panel.empty': '当前会话还没有调用记录',
         'panel.loading': '等待会话统计…',
@@ -35,18 +35,16 @@ window.__ModuleLoader__.load({
         'settings.unavailable': '设置服务不可用',
         'settings.placeholder': '为 false 时不插入',
         'column.step': '步骤',
-        'column.kind': '类型',
         'column.status': '状态',
-        'column.context': '上下文',
         'column.note': '备注',
       },
       en: {
         'tab.title': 'Proactive compact',
-        'tab.description': 'Usage and prompt placement for the current session',
+        'tab.description': 'Compaction calls and prompt placement for the current session',
         'panel.title': 'Proactive compact debug',
         'panel.calls': 'Calls',
-        'panel.previews': 'Previews',
-        'panel.executions': 'Executions',
+        'panel.compacted': 'Compacted',
+        'panel.unchanged': 'Unchanged',
         'panel.errors': 'Errors',
         'panel.empty': 'No summary calls in this session yet',
         'panel.loading': 'Waiting for session stats…',
@@ -64,9 +62,7 @@ window.__ModuleLoader__.load({
         'settings.unavailable': 'Settings service is unavailable',
         'settings.placeholder': 'Leave empty to insert nothing',
         'column.step': 'Step',
-        'column.kind': 'Kind',
         'column.status': 'Status',
-        'column.context': 'Context',
         'column.note': 'Note',
       },
     }
@@ -139,17 +135,13 @@ window.__ModuleLoader__.load({
       const head = h('tr', null,
         h('th', { style: cell }, '#'),
         h('th', { style: cell }, t('column.step')),
-        h('th', { style: cell }, t('column.kind')),
         h('th', { style: cell }, t('column.status')),
-        h('th', { style: cell }, t('column.context')),
         h('th', { style: cell }, t('column.note')))
       const rows = calls.map(call => h('tr', { key: call.callId },
         h('td', { style: cell }, String(call.turn) + ':' + String(call.step)),
-        h('td', { style: cell }, call.status === 'preview' ? t('panel.previews') : t('panel.executions')),
         h('td', { style: cell }, call.status === 'pending' ? t('panel.pending') : call.status),
-        h('td', { style: cell }, call.percent === undefined ? '—' : `${call.percent}%`),
         h('td', { style: { ...cell, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-          call.error || call.note || call.reason || call.warning || call.handoff || call.focus || '')))
+          call.error || call.note || call.reason || call.handoff || call.focus || '')))
       return h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 12 } },
         h('thead', null, head),
         h('tbody', null, rows))
@@ -248,8 +240,8 @@ window.__ModuleLoader__.load({
         totals
           ? h('div', { style: { display: 'flex', gap: 16, fontSize: 12 } },
               h('span', null, `${t('panel.calls')} ${totals.calls}`),
-              h('span', null, `${t('panel.previews')} ${totals.previews}`),
-              h('span', null, `${t('panel.executions')} ${totals.executions}`),
+              h('span', null, `${t('panel.compacted')} ${totals.compacted}`),
+              h('span', null, `${t('panel.unchanged')} ${totals.unchanged}`),
               h('span', null, `${t('panel.errors')} ${totals.errors}`))
           : h('div', { style: { fontSize: 12, opacity: .6 } },
               view === undefined

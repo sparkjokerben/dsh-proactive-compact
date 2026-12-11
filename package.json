@@ -1,6 +1,6 @@
 {
   "name": "@gooftoken/dsh-proactive-compact",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "DeepSeek Harness plugin: a model-callable summary tool that condenses older history mid-turn and continues the task.",
   "license": "MIT",
   "repository": {
@@ -63,6 +63,9 @@
     "typecheck": "tsc --noEmit --pretty false",
     "test": "vitest",
     "test:run": "vitest run"
+  },
+  "nx": {
+    "includedScripts": []
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0",

@@ -1,0 +1,21 @@
+## 0.2.4 (2026-12-11)
+
+### 🚀 Features
+
+- **lint:** 用 @nx/eslint 接管并铺到全部 TS 项目 ([93dadaf54](https://github.com/sparkjokerben/gooftoken/commit/93dadaf54))
+- **ts:** 用 @nx/vitest 推断 test 目标 ([f901f2998](https://github.com/sparkjokerben/gooftoken/commit/f901f2998))
+- **ts:** 用 @nx/js/typescript 推断 typecheck 目标 ([e1e6ef589](https://github.com/sparkjokerben/gooftoken/commit/e1e6ef589))
+- **proactive-compact:** rename the tool to summary ([8c63fb3b9](https://github.com/sparkjokerben/gooftoken/commit/8c63fb3b9))
+- **proactive-compact:** add the debug panel and live prompt placement ([27f48c1f5](https://github.com/sparkjokerben/gooftoken/commit/27f48c1f5))
+- **proactive-compact:** append guidance to the system prompt ([7469f037b](https://github.com/sparkjokerben/gooftoken/commit/7469f037b))
+- **proactive-compact:** refine the tool description and release 0.1.2 ([93c4d756e](https://github.com/sparkjokerben/gooftoken/commit/93c4d756e))
+
+### 🩹 Fixes
+
+- **proactive-compact:** keep the projection service receiver when registering ([09e66ddb2](https://github.com/sparkjokerben/gooftoken/commit/09e66ddb2))
+- **proactive-compact:** load the debug projection in the panel ([b6990e17e](https://github.com/sparkjokerben/gooftoken/commit/b6990e17e))
+- **proactive-compact:** keep the package icon under 256 KiB ([f159f235b](https://github.com/sparkjokerben/gooftoken/commit/f159f235b))
+
+### ❤️ Thank You
+
+- sparkjokerben

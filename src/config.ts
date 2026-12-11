@@ -5,8 +5,8 @@ import z from '@deepseek-ai/schemastery'
 /** Aggressive default guidance appended to the system prompt. */
 export const DEFAULT_PROMPT_INSTRUCTION = 'Use summary as part of your normal workflow, not as a last resort: '
   + 'when a sub-phase ends or earlier history is mostly noise, save the details that must survive into the handoff, '
-  + 'then call summary twice — the first call previews usage, the second compacts. '
-  + 'Compact early rather than waiting for the context window to fill, and continue the task in the same turn.'
+  + 'then call summary once — it compacts immediately, so stay in the same turn. '
+  + 'Compact early rather than waiting for the context window to fill, and continue the task.'
 
 /** Section orders used by default: plan policy, MCP/tool guidance, tools SDK, persona suffix. */
 export const DEFAULT_PROMPT_ORDERS = [500, 3100, 5000, 10200]

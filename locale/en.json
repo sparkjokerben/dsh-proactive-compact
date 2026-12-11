@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Proactive Context Compaction",
-    "description": "Provides a summary tool for large language models: the first call only reports current context usage; the second call performs compaction. When the compaction backend supports summary guidance (such as compaction-basic), the tool additionally accepts an optional focus instruction and appends it to the summary prompt; other backends do not expose this parameter. Usage data comes from the host's token meter."
+    "description": "Provides a summary tool for large language models: one call compacts earlier history into a summary and the turn continues. When the compaction backend supports summary guidance (such as compaction-basic), the tool additionally accepts an optional focus instruction and appends it to the summary prompt; other backends do not expose this parameter. This tool does not report context usage."
   }
 }

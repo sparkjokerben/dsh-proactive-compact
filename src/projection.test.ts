@@ -28,28 +28,17 @@ function initial() {
 }
 
 describe('proactiveCompact projection', () => {
-  it('lifts preview usage out of the message', () => {
-    let state = initial()
-    state = projection.apply(state, call('a', 1, 0, '{"handoff":"continue"}'))
-    state = projection.apply(state, result('a',
-      'Current context: about 12,345 / 1,000,000 tokens used (1%). This is a pre-compaction confirmation.'))
-
-    expect(state.totals).toEqual({ calls: 1, previews: 1, executions: 0, errors: 0 })
-    expect(state.view.calls[0]).toMatchObject({
-      callId: 'a', status: 'preview', usedTokens: 12345, contextWindow: 1000000, percent: 1, handoff: 'continue',
-    })
-  })
-
   it('lifts compaction details and the resume note', () => {
     let state = initial()
-    state = projection.apply(state, call('b', 2, 1))
+    state = projection.apply(state, call('b', 2, 1, '{"handoff":"next","focus":"exact names"}'))
     state = projection.apply(state, result('b',
-      'Earlier conversation history (3 conversation items, approximately 120 tokens) has been condensed into a summary. '
+      'Earlier conversation history (3 conversation items, approximately 1,200 tokens) has been condensed into a summary. '
       + 'Do not treat the summary as truth; key facts still need to be re-verified.\n\nResume: keep going'))
 
-    expect(state.totals).toEqual({ calls: 1, previews: 0, executions: 1, errors: 0 })
+    expect(state.totals).toEqual({ calls: 1, compacted: 1, unchanged: 0, errors: 0 })
     expect(state.view.calls[0]).toMatchObject({
-      status: 'compacted', shadowedItems: 3, shadowedTokens: 120, handoff: 'keep going',
+      callId: 'b', turn: 2, step: 1, status: 'compacted', shadowedItems: 3, shadowedTokens: 1200,
+      handoff: 'keep going', focus: 'exact names',
     })
   })
 
@@ -61,18 +50,34 @@ describe('proactiveCompact projection', () => {
     state = projection.apply(state, call('c', 1, 0))
     state = projection.apply(state, result('c', 'Another context compaction is already running, so this call did not create a summary.'))
     expect(state.view.calls[0]).toMatchObject({ status: 'unchanged', reason: 'busy' })
-    expect(state.totals.executions).toBe(1)
+    expect(state.totals.unchanged).toBe(1)
 
     state = projection.apply(state, call('d', 1, 1))
-    state = projection.apply(state, result('d', 'boom', true))
-    expect(state.view.calls[1]).toMatchObject({ status: 'error', error: 'boom' })
+    state = projection.apply(state, result('d', 'No summary was created because no safe compactable range was available.'))
+    expect(state.view.calls[1]).toMatchObject({ status: 'unchanged', reason: 'no-range' })
+    expect(state.totals.unchanged).toBe(2)
+
+    state = projection.apply(state, call('e', 1, 2))
+    state = projection.apply(state, result('e', 'boom', true))
+    expect(state.view.calls[2]).toMatchObject({ status: 'error', error: 'boom' })
     expect(state.totals.errors).toBe(1)
+  })
+
+  it('keeps an unrecognized result as unknown', () => {
+    let state = initial()
+    state = projection.apply(state, call('f', 1, 0))
+    state = projection.apply(state, result('f', 'something else entirely'))
+
+    expect(state.view.calls[0]).toMatchObject({ status: 'unknown', note: 'something else entirely' })
+    expect(state.totals).toEqual({ calls: 1, compacted: 0, unchanged: 0, errors: 0 })
   })
 
   it('produces a schema-valid client view', () => {
     let state = initial()
     state = projection.apply(state, call('a', 1, 0))
-    state = projection.apply(state, result('a', 'Current context: about 100 tokens; the context window size is currently unavailable and is typically 1M. Preview.'))
+    state = projection.apply(state, result('a',
+      'Earlier conversation history (2 conversation items, approximately 100 tokens) has been condensed into a summary. '
+      + 'Do not treat the summary as truth; key facts still need to be re-verified.'))
     expect(projection.wire?.viewSchema.parse(state.view)).toEqual(state.view)
   })
 })

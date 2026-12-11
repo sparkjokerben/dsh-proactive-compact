@@ -10,8 +10,8 @@ const VIEW_CALLS = 100
 
 const totalsSchema = z.object({
   calls: z.number().int().nonnegative(),
-  previews: z.number().int().nonnegative(),
-  executions: z.number().int().nonnegative(),
+  compacted: z.number().int().nonnegative(),
+  unchanged: z.number().int().nonnegative(),
   errors: z.number().int().nonnegative(),
 })
 
@@ -19,17 +19,13 @@ const callSchema = z.object({
   callId: z.string().min(1),
   turn: z.number().int().nonnegative(),
   step: z.number().int().nonnegative(),
-  status: z.enum(['pending', 'preview', 'compacted', 'unchanged', 'error', 'unknown']),
+  status: z.enum(['pending', 'compacted', 'unchanged', 'error', 'unknown']),
   at: z.number().optional(),
   handoff: z.string().optional(),
   focus: z.string().optional(),
   reason: z.string().optional(),
-  usedTokens: z.number().optional(),
-  contextWindow: z.number().optional(),
-  percent: z.number().optional(),
   shadowedItems: z.number().optional(),
   shadowedTokens: z.number().optional(),
-  warning: z.string().optional(),
   error: z.string().optional(),
   note: z.string().optional(),
 })
@@ -57,11 +53,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   }
 }
 
-/** Strip grouped digits before parsing. */
-function toNumber(value: string): number {
-  return Number(value.replaceAll(',', ''))
-}
-
 /** Text of one tool-result message. */
 function resultText(content: unknown): string {
   if (!Array.isArray(content)) return ''
@@ -85,46 +76,25 @@ function outcome(call: ProactiveCall, text: string, isError: boolean, errorReaso
       ...errorReason !== undefined || text === '' ? {} : { error: text.slice(0, 300) },
     }
   }
-  let body = text
-  let warning: string | undefined
-  const warningMatch = /\n\nWarning: ([\s\S]*)$/u.exec(body)
-  if (warningMatch !== null) {
-    warning = warningMatch[1]?.trim()
-    body = body.slice(0, warningMatch.index)
-  }
-  if (body.startsWith('Current context:') || body.startsWith('Context usage is currently unavailable.')) {
-    const percent = /\((\d+)%\)/u.exec(body)
-    const used = /about ([\d,]+)/u.exec(body)
-    const window = /\/ ([\d,]+) tokens used/u.exec(body)
-    return {
-      ...call,
-      status: 'preview',
-      ...percent === null ? {} : { percent: Number(percent[1]) },
-      ...used === null ? {} : { usedTokens: toNumber(used[1] ?? '') },
-      ...window === null ? {} : { contextWindow: toNumber(window[1] ?? '') },
-      ...warning === undefined ? {} : { warning },
-    }
-  }
-  if (body.startsWith('Earlier conversation history (')) {
-    const match = /Earlier conversation history \((\d+) conversation items, approximately ([\d,]+) tokens\)/u.exec(body)
-    const resume = /\n\nResume: ([\s\S]*)$/u.exec(body)
+  if (text.startsWith('Earlier conversation history (')) {
+    const match = /Earlier conversation history \((\d+) conversation items, approximately ([\d,]+) tokens\)/u.exec(text)
+    const resume = /\n\nResume: ([\s\S]*)$/u.exec(text)
     return {
       ...call,
       status: 'compacted',
       ...match === null
         ? {}
-        : { shadowedItems: Number(match[1]), shadowedTokens: toNumber(match[2] ?? '') },
+        : { shadowedItems: Number(match[1]), shadowedTokens: Number((match[2] ?? '').replaceAll(',', '')) },
       ...resume === null ? {} : { handoff: resume[1]?.trim() },
-      ...warning === undefined ? {} : { warning },
     }
   }
-  if (body.startsWith('No summary was created because')) {
-    return { ...call, status: 'unchanged', reason: 'no-range', ...warning === undefined ? {} : { warning } }
+  if (text.startsWith('No summary was created because')) {
+    return { ...call, status: 'unchanged', reason: 'no-range' }
   }
-  if (body.startsWith('Another context compaction')) {
-    return { ...call, status: 'unchanged', reason: 'busy', ...warning === undefined ? {} : { warning } }
+  if (text.startsWith('Another context compaction')) {
+    return { ...call, status: 'unchanged', reason: 'busy' }
   }
-  return { ...call, status: 'unknown', note: body.slice(0, 300), ...warning === undefined ? {} : { warning } }
+  return { ...call, status: 'unknown', note: text.slice(0, 300) }
 }
 
 /** Rebuild the client view from fold state. */
@@ -173,8 +143,8 @@ function apply(state: ProactiveCompactState, event: import('@deepseek-ai/dsh-ses
       const calls = [...state.calls]
       calls[index] = call
       const totals = { ...state.totals }
-      if (call.status === 'preview') totals.previews += 1
-      else if (call.status === 'compacted' || call.status === 'unchanged') totals.executions += 1
+      if (call.status === 'compacted') totals.compacted += 1
+      else if (call.status === 'unchanged') totals.unchanged += 1
       else if (call.status === 'error') totals.errors += 1
       return rebuilt({ ...state, calls, totals })
     }
@@ -186,10 +156,10 @@ function apply(state: ProactiveCompactState, event: import('@deepseek-ai/dsh-ses
 /** Whole-log fold and Client view of summary usage. */
 export const proactiveCompactProjection: ProjectionDefinition<'proactiveCompact', ProactiveCompactState> = {
   key: 'proactiveCompact',
-  stateVersion: 1,
+  stateVersion: 2,
   stateSchema,
   init: () => {
-    const totals = { calls: 0, previews: 0, executions: 0, errors: 0 }
+    const totals = { calls: 0, compacted: 0, unchanged: 0, errors: 0 }
     return { calls: [], totals, view: { totals, calls: [] } }
   },
   apply,
