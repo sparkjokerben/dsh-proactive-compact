@@ -10,12 +10,16 @@ import { DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS, read
 import { createFocusBridge, supportsFocus } from './focus.js'
 import { proactiveCompactProjection } from './projection.js'
 import { PromptSections } from './prompt-sections.js'
-import { compactionAvailable, createTool } from './tool.js'
+import { compactionAvailable, createTool, TOOL_NAME } from './tool.js'
 
 export { Config } from './config.js'
 
 export const name = 'proactive-compact'
-export const inject = ['tools']
+export const inject = ['tools', 'agents']
+
+type LegacyToolRegistrar = {
+  register(tool: ReturnType<typeof createTool>, options: { when: (context: { agent: Agent }) => boolean }): () => void
+}
 
 /**
  * Warn about one variant-registration failure without failing agent creation.
@@ -35,7 +39,7 @@ function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
  * @param ctx - plugin context carrying the tool registry.
  * @param config - plugin configuration; defaults apply when omitted.
  */
-export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): void {
+export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): Promise<void> {
   const enabled = config?.enabled ?? DEFAULT_CONFIG.enabled
   const instruction = config?.summaryInstruction ?? DEFAULT_CONFIG.summaryInstruction
   if (!enabled) return
@@ -44,7 +48,16 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
   const bridge = createFocusBridge(ctx)
   const variants = new Map<Agent, () => void>()
 
-  ctx.effect(() => ctx.tools.register(createTool(ctx), { when }), 'proactive-compact tool')
+  const disposeVariant = (agent: Agent): void => {
+    const dispose = variants.get(agent)
+    if (dispose === undefined) return
+    variants.delete(agent)
+    try {
+      dispose()
+    } catch (error) {
+      warnVariantFailure(ctx, agent, error)
+    }
+  }
 
   const sections = new PromptSections(ctx, {
     instruction: () => readLive(config?.promptInstruction, DEFAULT_PROMPT_INSTRUCTION),
@@ -52,14 +65,6 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
   })
   sections.sync()
   ctx.effect(() => () => sections.dispose(), 'proactive-compact prompt sections')
-  ctx.on('session/event', (_session, event) => {
-    if (event.type !== 'step/start' && event.type !== 'turn/start') return
-    try {
-      sections.sync()
-    } catch (error) {
-      ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
-    }
-  })
 
   ctx.inject(['sessionProjections'], (projectionCtx) => {
     projectionCtx.effect(() => {
@@ -86,20 +91,84 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
   // Scoped variants shadow the base tool only for the agents that can use them.
   // They live on each agent's context, so unloading this plugin must dispose them too.
   ctx.effect(() => () => {
-    for (const dispose of variants.values()) {
+    for (const agent of [...variants.keys()]) disposeVariant(agent)
+  }, 'proactive-compact variants')
+
+  if (typeof (ctx.tools as unknown as { include?: unknown }).include === 'function') {
+    const { AgentToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline')
+    const registry = new AgentToolRegistry()
+    ctx.effect(() => registry.register(createTool(ctx)), 'proactive-compact tool')
+    ctx.tools.include(registry)
+
+    const syncAgent = (agent: Agent): void => {
+      let usable: boolean
       try {
-        dispose()
+        usable = when({ agent })
+      } catch {
+        usable = false
+      }
+      try {
+        registry.set(agent, usable ? [TOOL_NAME] : [])
       } catch (error) {
-        ctx.logger.warn(`proactive-compact: variant disposal failed: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger.warn(`proactive-compact: could not update the summary tool for agent "${agent.id}": ${error instanceof Error ? error.message : String(error)}`)
+      }
+      if (!usable || !supportsFocus(ctx, agent)) {
+        disposeVariant(agent)
+        return
+      }
+      if (variants.has(agent)) return
+      try {
+        variants.set(agent, agent.ctx.tools.register(createTool(ctx, { focus: true, instruction, bridge })))
+      } catch (error) {
+        warnVariantFailure(ctx, agent, error)
       }
     }
-    variants.clear()
-  }, 'proactive-compact variants')
+
+    ctx.on('session/event', (session, event) => {
+      const stepBoundary = event.type === 'step/start' || event.type === 'turn/start'
+      if (stepBoundary) {
+        try {
+          sections.sync()
+        } catch (error) {
+          ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      if (!stepBoundary && event.type !== 'agent-preset/selected') return
+      const agent = ctx.agents.get(session.id)
+      if (agent !== undefined) syncAgent(agent)
+    })
+
+    for (const agent of ctx.agents.list()) syncAgent(agent)
+
+    ctx.on('agent/created', ({ agent }) => {
+      syncAgent(agent)
+      return undefined
+    })
+
+    ctx.on('agent/disposed', ({ agent }) => {
+      disposeVariant(agent)
+    })
+    return
+  }
+
+  // 旧版 DSH：register 支持 when 条件注册，工具自身按 agent 判断可用性。
+  const tools = ctx.tools as unknown as LegacyToolRegistrar
+  ctx.effect(() => tools.register(createTool(ctx), { when }), 'proactive-compact tool')
+
+  ctx.on('session/event', (_session, event) => {
+    if (event.type !== 'step/start' && event.type !== 'turn/start') return
+    try {
+      sections.sync()
+    } catch (error) {
+      ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  })
 
   ctx.on('agent/created', ({ agent }) => {
     if (!supportsFocus(ctx, agent)) return undefined
     try {
-      variants.set(agent, agent.ctx.tools.register(
+      const agentTools = agent.ctx.tools as unknown as LegacyToolRegistrar
+      variants.set(agent, agentTools.register(
         createTool(ctx, { focus: true, instruction, bridge }),
         { when },
       ))
@@ -110,13 +179,6 @@ export function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): v
   })
 
   ctx.on('agent/disposed', ({ agent }) => {
-    const dispose = variants.get(agent)
-    variants.delete(agent)
-    if (dispose === undefined) return
-    try {
-      dispose()
-    } catch (error) {
-      warnVariantFailure(ctx, agent, error)
-    }
+    disposeVariant(agent)
   })
 }

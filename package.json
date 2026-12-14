@@ -1,8 +1,8 @@
 {
   "name": "@gooftoken/dsh-proactive-compact",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "DeepSeek Harness plugin: a model-callable summary tool that condenses older history mid-turn and continues the task.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sparkjokerben/dsh-proactive-compact.git"
@@ -21,7 +21,7 @@
   ],
   "engines": {
     "node": ">=22.21.0",
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
   },
   "exports": {
     ".": {
@@ -40,16 +40,20 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-client-ui-sidebar-right",
-        "@deepseek-ai/dsh-client-ui-settings"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
   },
   "files": [
     "lib",
     "locale",
+    "docs",
     "assets",
     "cordis.patch.yml",
     "README.md",
@@ -72,21 +76,22 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.0 <5.0.0"
+    "@deepseek-ai/cordis": ">=4.0.0 <5.0.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.4.0-0 || >=0.2.3-alpha.1 <0.2.3 || >=0.3.0-alpha.1 <0.3.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-agent": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-agent-preset-registry": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-compaction": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-token-meter": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-agent": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-compaction": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-token-meter": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
     "@types/node": "^24.0.0",
     "tsdown": "^0.23.7",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0",
-    "@deepseek-ai/dsh-session-projection": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-session-projection": "0.3.0-rc.2"
   }
 }

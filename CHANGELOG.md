@@ -1,3 +1,15 @@
+## 0.2.6 (2026-12-14)
+
+### 🩹 Fixes
+
+- **proactive-compact:** 修复工具同步的 lint 报错 ([a7d6a22fde](https://github.com/sparkjokerben/gooftoken/commit/a7d6a22fde))
+- **proactive-compact:** 恢复旧版 DSH 工具注册兼容 ([2c9931a666](https://github.com/sparkjokerben/gooftoken/commit/2c9931a666))
+- **proactive-compact:** 适配 DSH 0.3 工具注册与会话事件 ([ed0af18b99](https://github.com/sparkjokerben/gooftoken/commit/ed0af18b99))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.2.5 (2026-12-12)
 
 This was a version bump only for dsh-proactive-compact to align it with other projects, there were no code changes.

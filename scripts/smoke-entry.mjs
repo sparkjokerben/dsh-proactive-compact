@@ -11,6 +11,8 @@ const entry = join(packageDir, 'lib', 'index.js')
 
 const plugin = await import(pathToFileURL(entry).href)
 const source = await readFile(entry, 'utf8')
+const manifest = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'))
+const peers = new Set(Object.keys(manifest.peerDependencies ?? {}))
 const problems = []
 
 if (plugin.name !== 'proactive-compact') problems.push(`unexpected plugin name: ${String(plugin.name)}`)
@@ -18,8 +20,14 @@ if (!Array.isArray(plugin.inject) || !plugin.inject.includes('tools')) problems.
 if (typeof plugin.apply !== 'function') problems.push('apply must be exported')
 if (plugin.Config === undefined) problems.push('Config must be exported')
 
-const leaked = source.match(/(?:from|import)\s*\(?\s*['"]@deepseek-ai\/dsh-[^'"]+['"]/g)
-if (leaked !== null) problems.push(`runtime host-package imports: ${leaked.join(', ')}`)
+const leaked = [...source.matchAll(/['"](@deepseek-ai\/dsh-[a-z0-9-]+)(?:\/[^'"]*)?['"]/g)]
+  .map(match => match[1])
+  .filter(name => !peers.has(name))
+if (leaked.length > 0) problems.push(`undeclared host-package imports: ${[...new Set(leaked)].join(', ')}`)
+
+const staticHostImports = [...source.matchAll(/\b(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"](@deepseek-ai\/dsh-[a-z0-9-]+)(?:\/[^'"]*)?['"]/g)]
+  .map(match => match[1])
+if (staticHostImports.length > 0) problems.push(`static host-package imports: ${[...new Set(staticHostImports)].join(', ')}`)
 
 if (problems.length > 0) {
   console.error(`proactive-compact dist entry failed:\n- ${problems.join('\n- ')}`)

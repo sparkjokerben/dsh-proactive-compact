@@ -17,8 +17,8 @@ describe('plugin config', () => {
     const config = Config(empty)
     expect(config.enabled).toBe(true)
     expect(config.summaryInstruction).toBe('')
-    expect(readLive(config.promptInstruction, '')).toBe(DEFAULT_PROMPT_INSTRUCTION)
-    expect(readLive(config.promptOrders, [])).toEqual(DEFAULT_PROMPT_ORDERS)
+    expect(readLive<string>(config.promptInstruction, '')).toBe(DEFAULT_PROMPT_INSTRUCTION)
+    expect(readLive<number[]>(config.promptOrders, [])).toEqual(DEFAULT_PROMPT_ORDERS)
   })
 
   it('keeps explicit overrides', () => {
@@ -30,7 +30,7 @@ describe('plugin config', () => {
     })
     expect(config.enabled).toBe(false)
     expect(config.summaryInstruction).toBe('keep exact field names')
-    expect(readLive(config.promptInstruction, '')).toBe('compact often')
-    expect(readLive(config.promptOrders, [])).toEqual([500])
+    expect(readLive<string>(config.promptInstruction, '')).toBe('compact often')
+    expect(readLive<number[]>(config.promptOrders, [])).toEqual([500])
   })
 })
