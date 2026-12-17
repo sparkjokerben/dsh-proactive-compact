@@ -1,3 +1,13 @@
+## 0.2.7 (2026-12-17)
+
+### 🩹 Fixes
+
+- **packaging:** 补齐插件公开仓与 npm 发布元数据 ([1068283f25](https://github.com/sparkjokerben/gooftoken/commit/1068283f25))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.2.6 (2026-12-14)
 
 ### 🩹 Fixes
