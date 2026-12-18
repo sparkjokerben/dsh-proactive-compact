@@ -4,6 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 
 import { apply } from './index.js'
+import { PROMPT_TEXT } from './prompt.js'
 
 /** Engine shape whose constructor name marks the shipped basic backend. */
 class BasicCompactionEngine {
@@ -40,7 +41,7 @@ function makeAgent(id = 'agent-1'): { agent: Agent; scopedRegister: ReturnType<t
   return { agent, scopedRegister }
 }
 
-function makeHarness(host?: unknown, initialAgents: Agent[] = [], mode: HarnessMode = 'modern') {
+function makeHarness(host?: unknown, initialAgents: Agent[] = [], mode: HarnessMode = 'modern', withSystemPrompt = true) {
   let currentHost = host
   const setHost = (next: unknown): void => { currentHost = next }
   const disposers: Array<() => void> = []
@@ -69,7 +70,10 @@ function makeHarness(host?: unknown, initialAgents: Agent[] = [], mode: HarnessM
     list: vi.fn(() => initialAgents),
     get: vi.fn((id: unknown) => initialAgents.find(agent => (agent as { id?: unknown }).id === id)),
   }
-  const get = vi.fn((name: string) => (name === 'compaction' ? currentHost : undefined))
+  const section = vi.fn((_definition: { name: string; order: number; text: string; interpolate?: boolean }) => vi.fn())
+  const get = vi.fn((name: string) => (
+    name === 'compaction' ? currentHost : name === 'systemPrompt' && withSystemPrompt ? { section } : undefined
+  ))
   const projectionsRegister = vi.fn(() => Promise.resolve({ dispose: vi.fn(async () => {}) }))
   const child = () => ({ effect, get, logger, sessionProjections: { register: projectionsRegister } } as unknown as Context)
   const inject = vi.fn((_deps: string[], callback: (ctx: Context) => unknown) => callback(child()))
@@ -80,7 +84,7 @@ function makeHarness(host?: unknown, initialAgents: Agent[] = [], mode: HarnessM
     for (const handler of listeners.get(name) ?? []) handler(...args)
   }
 
-  return { ctx, effect, get, on, include, register, registries, disposers, fire, logger, agents, setHost }
+  return { ctx, effect, get, inject, section, on, include, register, registries, disposers, fire, logger, agents, setHost }
 }
 
 describe('apply', () => {
@@ -99,8 +103,8 @@ describe('apply', () => {
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    // Focus bridge, projection, variant cleanup, and tool registration.
-    expect(harness.effect).toHaveBeenCalledTimes(4)
+    // Prompt guidance, focus bridge, projection, variant cleanup, and tool registration.
+    expect(harness.effect).toHaveBeenCalledTimes(5)
     expect(harness.include).toHaveBeenCalledTimes(1)
     const registry = harness.registries[0]
     expect(registry?.get('summary')?.name).toBe('summary')
@@ -215,12 +219,27 @@ describe('apply', () => {
     expect(scopedRegister).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['modern', 'legacy'] as const)('does not access or register system-prompt sections on %s DSH', async (mode) => {
+  it.each(['modern', 'legacy'] as const)('registers the fixed guidance section at order 2100 on %s DSH', async (mode) => {
     const harness = makeHarness(new BasicCompactionEngine(), [], mode)
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    expect(harness.get).not.toHaveBeenCalledWith('systemPrompt')
+    expect(harness.inject).toHaveBeenCalledWith(['systemPrompt'], expect.any(Function))
+    expect(harness.section).toHaveBeenCalledTimes(1)
+    expect(harness.section.mock.calls[0]?.[0]).toEqual({
+      name: 'proactive-compact:guidance',
+      order: 2100,
+      interpolate: false,
+      text: PROMPT_TEXT,
+    })
+  })
+
+  it('registers no guidance when the host has no system prompt', async () => {
+    const harness = makeHarness(undefined, [], 'modern', false)
+
+    await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
+
+    expect(harness.section).not.toHaveBeenCalled()
   })
 
   it('registers the base tool with when on legacy DSH', async () => {

@@ -13,6 +13,8 @@ do not wait for the context window to fill.
   override the preview and return a `warning`.
 - A preview expires if it is not confirmed in the next step. It creates no
   summary and consumes no summary request.
+- Fixed summary guidance is inserted at system-prompt order 2100. The text is
+  built in, with no config or panel control.
 - The **Proactive compact** tab in the right sidebar shows calls, previews,
   executions, errors, and per-call context percentage.
 - Automatic compaction keeps working unchanged.

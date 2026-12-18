@@ -1,3 +1,13 @@
+## 0.2.11 (2026-12-18)
+
+### 🚀 Features
+
+- **proactive-compact:** 恢复固定系统提示词指导 ([0acfd10dd1](https://github.com/sparkjokerben/gooftoken/commit/0acfd10dd1))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.2.10 (2026-12-18)
 
 This was a version bump only for dsh-proactive-compact to align it with other projects, there were no code changes.

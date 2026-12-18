@@ -12,6 +12,10 @@ DeepSeek Harness 插件：提供一个 `summary` 工具，第一次调用只预�
 
 工具返回 `status`（`preview` / `compacted` / `unchanged`）、`message`；预览返回 `usedTokens`、`contextWindow`、`percent`，压缩成功返回 `shadowedItems`、`shadowedTokens`、`handoff`，未压缩时返回 `reason`（`no-range` / `busy`）。
 
+## 系统提示词
+
+在系统提示词的 `2100` 位置固定插入一段摘要指导。文本内置在包内，不受配置或面板控制；固定文本让前缀缓存保持稳定。
+
 ## 面板
 
 右侧栏 `+` → Guide → Proactive compact。显示本会话的调用、预览、执行、错误计数，以及逐次记录的类型、状态与上下文占比。

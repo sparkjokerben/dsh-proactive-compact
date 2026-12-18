@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG } from './config.js'
 import { createFocusBridge, supportsFocus } from './focus.js'
 import { StepPreviewGate } from './gate.js'
 import { proactiveCompactProjection } from './projection.js'
+import { registerPromptGuidance } from './prompt.js'
 import { compactionAvailable, createTool, TOOL_NAME } from './tool.js'
 
 export { Config } from './config.js'
@@ -34,8 +35,8 @@ function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
 
 /**
  * Register the base tool for every agent, the guidance bridge, one scoped
- * tool variant per agent whose compaction backend can accept guidance, and
- * the debug projection.
+ * tool variant per agent whose compaction backend can accept guidance, the
+ * fixed system-prompt guidance, and the debug projection.
  * @param ctx - plugin context carrying the tool registry.
  * @param config - plugin configuration; defaults apply when omitted.
  */
@@ -43,6 +44,8 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
   const enabled = config?.enabled ?? DEFAULT_CONFIG.enabled
   const instruction = config?.summaryInstruction ?? DEFAULT_CONFIG.summaryInstruction
   if (!enabled) return
+
+  registerPromptGuidance(ctx)
 
   const when = compactionAvailable(ctx)
   const bridge = createFocusBridge(ctx)
