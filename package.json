@@ -1,6 +1,6 @@
 {
   "name": "@gooftoken/dsh-proactive-compact",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "DeepSeek Harness plugin: a model-callable summary tool that previews context usage on the first call and condenses older history on the next.",
   "license": "Apache-2.0",
   "repository": {
