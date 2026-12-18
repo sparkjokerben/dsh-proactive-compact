@@ -1,3 +1,7 @@
+## 0.2.10 (2026-12-18)
+
+This was a version bump only for dsh-proactive-compact to align it with other projects, there were no code changes.
+
 ## 0.2.9 (2026-12-17)
 
 This was a version bump only for dsh-proactive-compact to align it with other projects, there were no code changes.
