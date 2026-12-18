@@ -1,7 +1,7 @@
 {
   "name": "@gooftoken/dsh-proactive-compact",
-  "version": "0.2.7",
-  "description": "DeepSeek Harness plugin: a model-callable summary tool that condenses older history mid-turn and continues the task.",
+  "version": "0.2.8",
+  "description": "DeepSeek Harness plugin: a model-callable summary tool that previews context usage on the first call and condenses older history on the next.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -46,7 +46,6 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-session",
-        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }

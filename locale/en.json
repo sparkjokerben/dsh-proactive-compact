@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Proactive Context Compaction",
-    "description": "Gives the model a summary tool: one call compacts earlier history into a summary and the turn continues, keeping only the current step verbatim. Right sidebar tab: Proactive compact.",
+    "description": "Gives the model a summary tool: the first call only previews context usage; calling it again in the next assistant step compacts earlier history into a summary and continues the turn, keeping only the current step verbatim. Right sidebar tab: Proactive compact.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -20,6 +20,10 @@ interface RegisteredTool {
   parameters: Record<string, unknown>
 }
 
+interface ExecutableTool extends RegisteredTool {
+  execute(args: unknown, exec: { agent?: Agent; signal?: AbortSignal }): Promise<{ status?: string; handoff?: string }>
+}
+
 interface ToolRegistryLike {
   get(name: string, scope?: Agent): RegisteredTool | undefined
 }
@@ -30,12 +34,13 @@ function makeAgent(id = 'agent-1'): { agent: Agent; scopedRegister: ReturnType<t
   const scopedRegister = vi.fn(() => vi.fn())
   const agent = {
     id,
+    session: { id: `session-${id}` },
     ctx: { tools: { register: scopedRegister } },
   } as unknown as Agent
   return { agent, scopedRegister }
 }
 
-function makeHarness(host?: unknown, systemPrompt?: unknown, initialAgents: Agent[] = [], mode: HarnessMode = 'modern') {
+function makeHarness(host?: unknown, initialAgents: Agent[] = [], mode: HarnessMode = 'modern') {
   let currentHost = host
   const setHost = (next: unknown): void => { currentHost = next }
   const disposers: Array<() => void> = []
@@ -64,7 +69,7 @@ function makeHarness(host?: unknown, systemPrompt?: unknown, initialAgents: Agen
     list: vi.fn(() => initialAgents),
     get: vi.fn((id: unknown) => initialAgents.find(agent => (agent as { id?: unknown }).id === id)),
   }
-  const get = (name: string) => (name === 'compaction' ? currentHost : name === 'systemPrompt' ? systemPrompt : undefined)
+  const get = vi.fn((name: string) => (name === 'compaction' ? currentHost : undefined))
   const projectionsRegister = vi.fn(() => Promise.resolve({ dispose: vi.fn(async () => {}) }))
   const child = () => ({ effect, get, logger, sessionProjections: { register: projectionsRegister } } as unknown as Context)
   const inject = vi.fn((_deps: string[], callback: (ctx: Context) => unknown) => callback(child()))
@@ -75,7 +80,7 @@ function makeHarness(host?: unknown, systemPrompt?: unknown, initialAgents: Agen
     for (const handler of listeners.get(name) ?? []) handler(...args)
   }
 
-  return { ctx, effect, on, include, register, registries, disposers, fire, logger, agents, setHost }
+  return { ctx, effect, get, on, include, register, registries, disposers, fire, logger, agents, setHost }
 }
 
 describe('apply', () => {
@@ -94,8 +99,8 @@ describe('apply', () => {
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    // Tool, focus bridge, prompt sections, projection, and variant cleanup.
-    expect(harness.effect).toHaveBeenCalledTimes(5)
+    // Focus bridge, projection, variant cleanup, and tool registration.
+    expect(harness.effect).toHaveBeenCalledTimes(4)
     expect(harness.include).toHaveBeenCalledTimes(1)
     const registry = harness.registries[0]
     expect(registry?.get('summary')?.name).toBe('summary')
@@ -119,7 +124,7 @@ describe('apply', () => {
 
   it('updates agents that already exist when the plugin loads', async () => {
     const { agent, scopedRegister } = makeAgent()
-    const harness = makeHarness(new BasicCompactionEngine(), undefined, [agent])
+    const harness = makeHarness(new BasicCompactionEngine(), [agent])
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
@@ -153,6 +158,26 @@ describe('apply', () => {
     expect(scopedRegister).not.toHaveBeenCalled()
   })
 
+  it('shares the preview gate across the base tool and scoped variant on modern DSH', async () => {
+    const engine = new BasicCompactionEngine()
+    engine.compactIfNeeded.mockResolvedValue({ shadowedSeqs: [1], shadowedTokenCount: 10 })
+    const harness = makeHarness(engine)
+    await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
+    const { agent, scopedRegister } = makeAgent()
+    harness.fire('agent/created', { agent })
+    const base = harness.registries[0]?.get('summary', agent) as unknown as ExecutableTool
+    const variant = scopedRegister.mock.calls[0]?.[0] as unknown as ExecutableTool
+    const exec = { agent, signal: new AbortController().signal }
+
+    expect((await base.execute({ handoff: 'keep this' }, exec)).status).toBe('preview')
+    expect(engine.compactIfNeeded).not.toHaveBeenCalled()
+    harness.fire('session/event', agent.session, { type: 'step/start' })
+    const confirmed = await variant.execute({}, exec)
+
+    expect(confirmed).toMatchObject({ status: 'compacted', handoff: 'keep this' })
+    expect(engine.compactIfNeeded).toHaveBeenCalledTimes(1)
+  })
+
   it('disposes the agent variant on agent disposal', async () => {
     const harness = makeHarness(new BasicCompactionEngine())
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
@@ -179,7 +204,7 @@ describe('apply', () => {
 
   it('recomputes the tool set when an agent preset is selected', async () => {
     const { agent, scopedRegister } = makeAgent('session-1')
-    const harness = makeHarness(undefined, undefined, [agent])
+    const harness = makeHarness(undefined, [agent])
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
     expect(harness.registries[0]?.get('summary', agent)).toBeUndefined()
 
@@ -190,42 +215,16 @@ describe('apply', () => {
     expect(scopedRegister).toHaveBeenCalledTimes(1)
   })
 
-  it('appends guidance at every configured system-prompt order', async () => {
-    const section = vi.fn((_entry: { name: string; order: number; text: string; interpolate?: boolean }) => vi.fn())
-    const harness = makeHarness({ compactIfNeeded: vi.fn() }, { section })
+  it.each(['modern', 'legacy'] as const)('does not access or register system-prompt sections on %s DSH', async (mode) => {
+    const harness = makeHarness(new BasicCompactionEngine(), [], mode)
 
-    await apply(harness.ctx)
+    await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    expect(section).toHaveBeenCalledTimes(4)
-    expect(section.mock.calls.map(([entry]) => entry.order)).toEqual([500, 3100, 5000, 10200])
-    expect(section.mock.calls[0]?.[0]).toMatchObject({
-      name: 'proactive-compact:guidance:500',
-      interpolate: false,
-    })
-    expect((section.mock.calls[0]?.[0] as unknown as { text: () => string }).text()).toContain('summary')
-  })
-
-  it('deduplicates orders and skips non-finite values', async () => {
-    const section = vi.fn((_entry: { order: number }) => vi.fn())
-    const harness = makeHarness(undefined, { section })
-
-    await apply(harness.ctx, { promptOrders: [10200, 10200, Number.NaN, 500] })
-
-    expect(section).toHaveBeenCalledTimes(2)
-  })
-
-  it('renders blank text when the instruction is blank', async () => {
-    const section = vi.fn((_entry: { text: () => string }) => vi.fn())
-    const harness = makeHarness(undefined, { section })
-
-    await apply(harness.ctx, { promptInstruction: '  ' })
-
-    expect(section).toHaveBeenCalledTimes(4)
-    expect(section.mock.calls[0]?.[0].text()).toBe('')
+    expect(harness.get).not.toHaveBeenCalledWith('systemPrompt')
   })
 
   it('registers the base tool with when on legacy DSH', async () => {
-    const harness = makeHarness(undefined, undefined, [], 'legacy')
+    const harness = makeHarness(undefined, [], 'legacy')
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
@@ -241,7 +240,7 @@ describe('apply', () => {
   })
 
   it('registers a scoped variant with when for a basic backend on legacy DSH', async () => {
-    const harness = makeHarness(new BasicCompactionEngine(), undefined, [], 'legacy')
+    const harness = makeHarness(new BasicCompactionEngine(), [], 'legacy')
     await apply(harness.ctx, { enabled: true, summaryInstruction: 'keep decisions' })
     const { agent, scopedRegister } = makeAgent()
 
@@ -257,7 +256,7 @@ describe('apply', () => {
   })
 
   it('does not register a variant for an unsupported backend on legacy DSH', async () => {
-    const harness = makeHarness(new OtherEngine(), undefined, [], 'legacy')
+    const harness = makeHarness(new OtherEngine(), [], 'legacy')
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
     const { agent, scopedRegister } = makeAgent()
 
@@ -267,8 +266,28 @@ describe('apply', () => {
     expect(scopedRegister).not.toHaveBeenCalled()
   })
 
+  it('shares the preview gate on legacy DSH', async () => {
+    const engine = new BasicCompactionEngine()
+    engine.compactIfNeeded.mockResolvedValue({ shadowedSeqs: [1], shadowedTokenCount: 10 })
+    const harness = makeHarness(engine, [], 'legacy')
+    await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
+    const { agent, scopedRegister } = makeAgent()
+    harness.fire('agent/created', { agent })
+    const base = harness.register.mock.calls[0]?.[0] as unknown as ExecutableTool
+    const variant = scopedRegister.mock.calls[0]?.[0] as unknown as ExecutableTool
+    const exec = { agent, signal: new AbortController().signal }
+
+    expect((await base.execute({ handoff: 'keep this' }, exec)).status).toBe('preview')
+    expect(engine.compactIfNeeded).not.toHaveBeenCalled()
+    harness.fire('session/event', agent.session, { type: 'step/start' })
+    const confirmed = await variant.execute({}, exec)
+
+    expect(confirmed).toMatchObject({ status: 'compacted', handoff: 'keep this' })
+    expect(engine.compactIfNeeded).toHaveBeenCalledTimes(1)
+  })
+
   it('disposes the agent variant on agent disposal on legacy DSH', async () => {
-    const harness = makeHarness(new BasicCompactionEngine(), undefined, [], 'legacy')
+    const harness = makeHarness(new BasicCompactionEngine(), [], 'legacy')
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
     const { agent, scopedRegister } = makeAgent()
     harness.fire('agent/created', { agent })
@@ -280,7 +299,7 @@ describe('apply', () => {
   })
 
   it('does not query the agents service on the legacy path', async () => {
-    const harness = makeHarness(new BasicCompactionEngine(), undefined, [], 'legacy')
+    const harness = makeHarness(new BasicCompactionEngine(), [], 'legacy')
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
     const { agent } = makeAgent('session-1')
 

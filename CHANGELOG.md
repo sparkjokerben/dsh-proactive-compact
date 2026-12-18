@@ -1,3 +1,14 @@
+## 0.2.8 (2026-12-17)
+
+### 🚀 Features
+
+- **proactive-compact:** 恢复投影与面板预览统计 ([69f1ab944d](https://github.com/sparkjokerben/gooftoken/commit/69f1ab944d))
+- **proactive-compact:** 恢复 summary 两步预览压缩 ([3bc759f12f](https://github.com/sparkjokerben/gooftoken/commit/3bc759f12f))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.2.7 (2026-12-17)
 
 ### 🩹 Fixes

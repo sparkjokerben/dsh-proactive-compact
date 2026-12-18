@@ -6,10 +6,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Config } from './config.js'
-import { DEFAULT_CONFIG, DEFAULT_PROMPT_INSTRUCTION, DEFAULT_PROMPT_ORDERS, readLive } from './config.js'
+import { DEFAULT_CONFIG } from './config.js'
 import { createFocusBridge, supportsFocus } from './focus.js'
+import { StepPreviewGate } from './gate.js'
 import { proactiveCompactProjection } from './projection.js'
-import { PromptSections } from './prompt-sections.js'
 import { compactionAvailable, createTool, TOOL_NAME } from './tool.js'
 
 export { Config } from './config.js'
@@ -34,8 +34,8 @@ function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
 
 /**
  * Register the base tool for every agent, the guidance bridge, one scoped
- * tool variant per agent whose compaction backend can accept guidance, the
- * live system-prompt sections, and the debug projection.
+ * tool variant per agent whose compaction backend can accept guidance, and
+ * the debug projection.
  * @param ctx - plugin context carrying the tool registry.
  * @param config - plugin configuration; defaults apply when omitted.
  */
@@ -46,6 +46,7 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
 
   const when = compactionAvailable(ctx)
   const bridge = createFocusBridge(ctx)
+  const gate = new StepPreviewGate(ctx)
   const variants = new Map<Agent, () => void>()
 
   const disposeVariant = (agent: Agent): void => {
@@ -58,13 +59,6 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
       warnVariantFailure(ctx, agent, error)
     }
   }
-
-  const sections = new PromptSections(ctx, {
-    instruction: () => readLive(config?.promptInstruction, DEFAULT_PROMPT_INSTRUCTION),
-    orders: () => readLive(config?.promptOrders, DEFAULT_PROMPT_ORDERS),
-  })
-  sections.sync()
-  ctx.effect(() => () => sections.dispose(), 'proactive-compact prompt sections')
 
   ctx.inject(['sessionProjections'], (projectionCtx) => {
     projectionCtx.effect(() => {
@@ -97,7 +91,7 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
   if (typeof (ctx.tools as unknown as { include?: unknown }).include === 'function') {
     const { AgentToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline')
     const registry = new AgentToolRegistry()
-    ctx.effect(() => registry.register(createTool(ctx)), 'proactive-compact tool')
+    ctx.effect(() => registry.register(createTool(ctx, { gate })), 'proactive-compact tool')
     ctx.tools.include(registry)
 
     const syncAgent = (agent: Agent): void => {
@@ -118,22 +112,14 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
       }
       if (variants.has(agent)) return
       try {
-        variants.set(agent, agent.ctx.tools.register(createTool(ctx, { focus: true, instruction, bridge })))
+        variants.set(agent, agent.ctx.tools.register(createTool(ctx, { focus: true, instruction, bridge, gate })))
       } catch (error) {
         warnVariantFailure(ctx, agent, error)
       }
     }
 
     ctx.on('session/event', (session, event) => {
-      const stepBoundary = event.type === 'step/start' || event.type === 'turn/start'
-      if (stepBoundary) {
-        try {
-          sections.sync()
-        } catch (error) {
-          ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
-        }
-      }
-      if (!stepBoundary && event.type !== 'agent-preset/selected') return
+      if (event.type !== 'step/start' && event.type !== 'turn/start' && event.type !== 'agent-preset/selected') return
       const agent = ctx.agents.get(session.id)
       if (agent !== undefined) syncAgent(agent)
     })
@@ -153,23 +139,14 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
 
   // 旧版 DSH：register 支持 when 条件注册，工具自身按 agent 判断可用性。
   const tools = ctx.tools as unknown as LegacyToolRegistrar
-  ctx.effect(() => tools.register(createTool(ctx), { when }), 'proactive-compact tool')
-
-  ctx.on('session/event', (_session, event) => {
-    if (event.type !== 'step/start' && event.type !== 'turn/start') return
-    try {
-      sections.sync()
-    } catch (error) {
-      ctx.logger.warn(`proactive-compact: prompt section sync failed: ${error instanceof Error ? error.message : String(error)}`)
-    }
-  })
+  ctx.effect(() => tools.register(createTool(ctx, { gate }), { when }), 'proactive-compact tool')
 
   ctx.on('agent/created', ({ agent }) => {
     if (!supportsFocus(ctx, agent)) return undefined
     try {
       const agentTools = agent.ctx.tools as unknown as LegacyToolRegistrar
       variants.set(agent, agentTools.register(
-        createTool(ctx, { focus: true, instruction, bridge }),
+        createTool(ctx, { focus: true, instruction, bridge, gate }),
         { when },
       ))
     } catch (error) {

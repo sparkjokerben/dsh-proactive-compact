@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "主动上下文压缩",
-    "description": "给模型一个 summary 工具：一次调用把较早历史压成摘要，本轮继续执行，只保留当前步骤原文。右侧栏「Proactive compact」页签可查看调用统计并调整指导。",
+    "description": "给模型一个 summary 工具：第一次调用只预览上下文占用，紧接的下一个 assistant 步骤再次调用才把较早历史压成摘要，本轮继续执行，只保留当前步骤原文。右侧栏「Proactive compact」页签可查看调用统计。",
     "detail": "docs/DETAIL.zh.md"
   }
 }
