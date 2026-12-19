@@ -5,11 +5,11 @@ import type { Context } from '@deepseek-ai/cordis'
 export const PROMPT_ORDER = 2100
 
 /** Built-in text; fixed so the cached prompt prefix stays stable. */
-export const PROMPT_TEXT = 'Use `summary` as part of your normal workflow: '
+export const PROMPT_TEXT = 'Use summary as part of your normal workflow: '
   + 'when you are about to enter a new sub-phase or earlier history is full of noise, '
   + 'persist or write the details that must survive into a handoff, '
-  + 'use `focus` to specify what the summary should prioritize, '
-  + 'and then call `tools.summary`—the first call can preview context usage, '
+  + 'use focus to specify what the summary should prioritize, '
+  + 'and then call summary—the first call can preview context usage, '
   + 'and the second call actually performs compaction. '
   + 'Compaction is generally unnecessary at or below 20% context usage, '
   + 'and usually appropriate above 25%.'
