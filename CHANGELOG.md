@@ -1,3 +1,13 @@
+## 0.2.16 (2026-12-24)
+
+### 🚀 Features
+
+- **dsh:** 适配 DSH 0.4.0-alpha.1 并解除兼容上界 ([be37738f8d](https://github.com/sparkjokerben/gooftoken/commit/be37738f8d))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.2.15 (2026-12-24)
 
 This was a version bump only for dsh-proactive-compact to align it with other projects, there were no code changes.
