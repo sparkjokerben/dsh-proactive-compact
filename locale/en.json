@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Proactive Context Compaction",
-    "description": "Gives the model a summary tool: the first call only previews context usage; calling it again in the next assistant step compacts earlier history into a summary and continues the turn, keeping only the current step verbatim. Fixed summary guidance sits in the system prompt. Right sidebar tab: Proactive compact."
+    "description": "Lets the assistant preview context usage, then compact earlier conversation into a summary to continue the current task."
   }
 }
