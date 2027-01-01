@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-/** Host limit for plugin metadata icons. */
 const MAX_ICON_BYTES = 256 * 1024
 
 describe('package metadata', () => {

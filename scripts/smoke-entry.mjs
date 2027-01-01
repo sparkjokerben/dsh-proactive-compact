@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/**
- * Smoke-check the built ESM entry: expected exports and no runtime host-package imports.
- */
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

@@ -1,4 +1,3 @@
-/** Model-facing summary tool over the agent's compaction backend. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
@@ -31,57 +30,39 @@ const NOTHING_TO_COMPACT = 'No summary was created because no safe compactable r
 const BUSY = 'Another context compaction is already running, '
   + 'so this call did not create a summary.'
 
-/** The prompt shared by every preview that creates no summary. */
 const PREVIEW_SUFFIX = `This is a pre-compaction confirmation; no summary was created. If you confirm the compaction, call ${TOOL_NAME} again immediately; if compaction is unnecessary, simply ignore this.`
 
-/** Arguments the model may supply; arguments are not registry-validated without defineTool. */
 interface ToolArgs {
   readonly handoff?: unknown
   readonly focus?: unknown
 }
 
-/** Canonical tool result; the message is derived from these fields. */
 interface ToolOutcome {
   readonly status: 'preview' | 'compacted' | 'unchanged'
   readonly message: string
-  /** Estimated tokens the next request would carry. */
   readonly usedTokens?: number
-  /** Route context capacity, when the provider reports one. */
   readonly contextWindow?: number
-  /** `usedTokens` as a rounded percentage of `contextWindow`. */
   readonly percent?: number
-  /** Conversation items replaced by the summary. */
   readonly shadowedItems?: number
-  /** Estimated tokens of the replaced items. */
   readonly shadowedTokens?: number
-  /** Resume note carried into the compaction result. */
   readonly handoff?: string
-  /** Why no summary was created. */
   readonly reason?: 'no-range' | 'busy'
-  /** Set when the compaction call overrides preview arguments. */
   readonly warning?: string
 }
 
 type ToolFacts = Omit<ToolOutcome, 'message'>
 
-/** Per-call capability choices for one tool definition. */
 export interface ToolOptions {
-  /** Expose and forward the summary-guidance parameter. */
   readonly focus?: boolean
-  /** Deployment-level summary guidance appended to supported compactions. */
   readonly instruction?: string
-  /** Guidance window used when `focus` is enabled. */
   readonly bridge?: FocusBridge
-  /** Step-scoped preview gate; a per-context gate is created when omitted. */
   readonly gate?: PreviewGate
 }
 
-/** Read only plain-object arguments, tolerating malformed JSON from the model. */
 function readArgs(raw: unknown): ToolArgs {
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as ToolArgs : {}
 }
 
-/** Validate and normalize the optional resume note. */
 function readHandoff(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined
   if (typeof raw !== 'string') {
@@ -94,7 +75,6 @@ function readHandoff(raw: unknown): string | undefined {
   return handoff.length === 0 ? undefined : handoff
 }
 
-/** Validate and normalize the optional summary emphasis. */
 function readFocus(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined
   if (typeof raw !== 'string') {
@@ -109,12 +89,10 @@ function readFocus(raw: unknown): string | undefined {
 
 const tokenFormat = new Intl.NumberFormat('en-US')
 
-/** Group token counts for readability. */
 function formatTokens(value: number): string {
   return tokenFormat.format(value)
 }
 
-/** Compose the outcome prose from the canonical fields alone. */
 function baseMessage(facts: ToolFacts): string {
   if (facts.status === 'preview') {
     if (facts.usedTokens === undefined) {
@@ -136,12 +114,10 @@ function baseMessage(facts: ToolFacts): string {
   return facts.reason === 'busy' ? BUSY : NOTHING_TO_COMPACT
 }
 
-/** Attach the presentation text to a canonical outcome. */
 function withMessage(facts: ToolFacts): ToolOutcome {
   return { ...facts, message: baseMessage(facts) + (facts.warning === undefined ? '' : `\n\nWarning: ${facts.warning}`) }
 }
 
-/** Extract the result message a canonical value carries. */
 function readMessage(value: unknown): string {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const message = (value as { readonly message?: unknown }).message
@@ -150,12 +126,6 @@ function readMessage(value: unknown): string {
   return ''
 }
 
-/**
- * Build the tool for one plugin context.
- * @param ctx - host context used to resolve the agent's compaction backend.
- * @param options - whether this definition exposes summary guidance.
- * @returns the registry-ready tool definition.
- */
 export function createTool(ctx: Context, options: ToolOptions = {}): ToolDefinition {
   const focusEnabled = options.focus === true
   const gate = options.gate ?? new StepPreviewGate(ctx)
@@ -209,8 +179,6 @@ export function createTool(ctx: Context, options: ToolOptions = {}): ToolDefinit
       bridge.remember(sessionId, { instruction, ...resolvedFocus === undefined ? {} : { focus: resolvedFocus } })
     }
     try {
-      // The agent is mid-turn, so the idle-only compactNow path is unavailable.
-      // The overflow trigger is the seam's only forced reduction below threshold.
       const result = await engine.compactIfNeeded(agent, 'context-overflow', exec.signal)
       if (result === null) {
         return withMessage({
@@ -278,7 +246,6 @@ export function createTool(ctx: Context, options: ToolOptions = {}): ToolDefinit
   }
 }
 
-/** Activation condition: expose the tool only to agents whose composition mounts a backend. */
 export function compactionAvailable(ctx: Context): (context: { agent: Agent }) => boolean {
   return ({ agent }) => {
     try {

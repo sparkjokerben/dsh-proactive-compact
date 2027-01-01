@@ -6,12 +6,10 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { apply } from './index.js'
 import { PROMPT_TEXT } from './prompt.js'
 
-/** Engine shape whose constructor name marks the shipped basic backend. */
 class BasicCompactionEngine {
   compactIfNeeded = vi.fn()
 }
 
-/** Unrelated backend shape. */
 class OtherEngine {
   compactIfNeeded = vi.fn()
 }
@@ -103,12 +101,10 @@ describe('apply', () => {
 
     await apply(harness.ctx, { enabled: true, summaryInstruction: '' })
 
-    // Prompt guidance, focus bridge, projection, variant cleanup, and tool registration.
     expect(harness.effect).toHaveBeenCalledTimes(5)
     expect(harness.include).toHaveBeenCalledTimes(1)
     const registry = harness.registries[0]
     expect(registry?.get('summary')?.name).toBe('summary')
-    // The base definition is the no-guidance variant.
     expect(registry?.get('summary')?.parameters).not.toHaveProperty('properties.focus')
   })
 

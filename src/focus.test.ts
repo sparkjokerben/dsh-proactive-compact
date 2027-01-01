@@ -66,7 +66,6 @@ describe('createFocusBridge', () => {
     stream()(options, next)
 
     expect(next).toHaveBeenCalledTimes(1)
-    // The original array is untouched; the call receives a new one.
     expect(messages).toHaveLength(0)
     expect(options.messages).toHaveLength(1)
     const appended = options.messages[0]

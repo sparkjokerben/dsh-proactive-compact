@@ -35,7 +35,6 @@ function makeCtx(options: CtxOptions = {}): Context {
   } as unknown as Context
 }
 
-/** Test double for the real step gate: the call after a preview confirms it. */
 class ManualGate implements PreviewGate {
   private readonly pending = new WeakMap<Session, PreviewDraft>()
 
@@ -84,7 +83,6 @@ function makeExec(override: { agent?: Agent; signal?: AbortSignal } = {}): RunCo
   } as unknown as RunContext
 }
 
-/** Drive the alternating protocol: preview first, then the compaction call. */
 async function executeAfterPreview(
   tool: ReturnType<typeof createTool>,
   args: unknown,

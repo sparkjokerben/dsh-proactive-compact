@@ -54,7 +54,6 @@ window.__ModuleLoader__.load({
 
     const cell = { padding: '4px 6px', textAlign: 'left', verticalAlign: 'top', borderBottom: '1px solid rgba(127,127,127,.18)' }
 
-    /** Read the session's projection from the shared list mirror, requesting a load on mount. */
     function useProjectionValue(sessionId, sessions) {
       const subscribe = useCallback((listener) => sessions ? sessions.list.subscribe(listener) : () => {}, [sessions])
       const getSnapshot = useCallback(() => {
@@ -71,7 +70,6 @@ window.__ModuleLoader__.load({
       return value
     }
 
-    /** Read the projection directly through the session remote, independent of cached list loads. */
     function useRemoteProjection(sessionId, remote) {
       const [state, setState] = useState({ value: undefined, error: '' })
       const load = useCallback(async () => {

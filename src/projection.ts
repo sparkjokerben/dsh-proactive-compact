@@ -1,11 +1,8 @@
-/** Per-Session debug projection for summary activity. */
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { z } from 'zod'
 import { TOOL_NAME } from './tool.js'
 
-/** Calls retained in fold state; the view shows the newest slice. */
 const MAX_CALLS = 200
-/** Calls returned to the client panel. */
 const VIEW_CALLS = 100
 
 const totalsSchema = z.object({
@@ -57,12 +54,10 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   }
 }
 
-/** Strip grouped digits before parsing. */
 function toNumber(value: string): number {
   return Number(value.replaceAll(',', ''))
 }
 
-/** Text of one tool-result message. */
 function resultText(content: unknown): string {
   if (!Array.isArray(content)) return ''
   return content
@@ -75,7 +70,6 @@ function resultText(content: unknown): string {
     .join('\n')
 }
 
-/** Classify one rendered tool result and lift its numbers back out. */
 function outcome(call: ProactiveCall, text: string, isError: boolean, errorReason?: string): ProactiveCall {
   if (isError) {
     return {
@@ -127,7 +121,6 @@ function outcome(call: ProactiveCall, text: string, isError: boolean, errorReaso
   return { ...call, status: 'unknown', note: body.slice(0, 300), ...warning === undefined ? {} : { warning } }
 }
 
-/** Rebuild the client view from fold state. */
 function rebuilt(state: ProactiveCompactState): ProactiveCompactState {
   return { ...state, view: { totals: state.totals, calls: state.calls.slice(-VIEW_CALLS) } }
 }
@@ -183,7 +176,6 @@ function apply(state: ProactiveCompactState, event: import('@deepseek-ai/dsh-ses
   }
 }
 
-/** Whole-log fold and Client view of summary usage. */
 export const proactiveCompactProjection: ProjectionDefinition<'proactiveCompact', ProactiveCompactState> = {
   key: 'proactiveCompact',
   stateVersion: 3,

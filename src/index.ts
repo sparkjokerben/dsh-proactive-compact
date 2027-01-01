@@ -1,8 +1,3 @@
-/**
- * proactive-compact: a model-callable tool that condenses older history at any
- * checkpoint the model chooses and continues the current turn.
- * @module @gooftoken/dsh-proactive-compact
- */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Config } from './config.js'
@@ -22,24 +17,11 @@ type LegacyToolRegistrar = {
   register(tool: ReturnType<typeof createTool>, options: { when: (context: { agent: Agent }) => boolean }): () => void
 }
 
-/**
- * Warn about one variant-registration failure without failing agent creation.
- * @param ctx - plugin context carrying the logger.
- * @param agent - agent whose variant could not register.
- * @param error - thrown value.
- */
 function warnVariantFailure(ctx: Context, agent: Agent, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error)
   ctx.logger.warn(`proactive-compact: could not add the summary-guidance variant for agent "${agent.id}": ${message}`)
 }
 
-/**
- * Register the base tool for every agent, the guidance bridge, one scoped
- * tool variant per agent whose compaction backend can accept guidance, the
- * fixed system-prompt guidance, and the debug projection.
- * @param ctx - plugin context carrying the tool registry.
- * @param config - plugin configuration; defaults apply when omitted.
- */
 export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONFIG): Promise<void> {
   const enabled = config?.enabled ?? DEFAULT_CONFIG.enabled
   const instruction = config?.summaryInstruction ?? DEFAULT_CONFIG.summaryInstruction
@@ -67,8 +49,6 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
     projectionCtx.effect(() => {
       let disposed = false
       let handle: { dispose(): Promise<void> } | undefined
-      // The projection package resolves its own zod copy, so the generic contract
-      // does not accept this structurally identical definition without a cast.
       const projections = projectionCtx.sessionProjections as unknown as {
         register(definition: typeof proactiveCompactProjection): Promise<{ dispose(): Promise<void> }>
       }
@@ -85,8 +65,6 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
     }, 'proactive-compact projection')
   })
 
-  // Scoped variants shadow the base tool only for the agents that can use them.
-  // They live on each agent's context, so unloading this plugin must dispose them too.
   ctx.effect(() => () => {
     for (const agent of [...variants.keys()]) disposeVariant(agent)
   }, 'proactive-compact variants')
@@ -140,7 +118,6 @@ export async function apply(ctx: Context, config: Partial<Config> = DEFAULT_CONF
     return
   }
 
-  // 旧版 DSH：register 支持 when 条件注册，工具自身按 agent 判断可用性。
   const tools = ctx.tools as unknown as LegacyToolRegistrar
   ctx.effect(() => tools.register(createTool(ctx, { gate }), { when }), 'proactive-compact tool')
 
